@@ -1,32 +1,50 @@
+import { useState } from "react";
 import { useAccount } from "../application/AccountContext";
+import { imageUrl } from "../services/interfaceApi";
+
+const lists = [
+  ["watched", "Vistas y calificadas"],
+  ["watchlist", "Quiero ver"],
+  ["favorite", "Favoritos"],
+];
 
 export default function AccountScreen() {
-  const account = useAccount();
-  if (!account.user) return <section className="social-profile"><h1>Tu cuenta</h1><a href="#/acceso">Inicia sesión para ver tus historias.</a></section>;
-  const ratings = account.entries.filter((entry) => entry.score !== null);
+  const { user, profile, entries, loading, error } = useAccount();
+  const [tab, setTab] = useState("watched");
+  if (!user) return <section className="social-profile"><h1>Tu cuenta</h1><a href="#/acceso">Inicia sesión para ver tus historias.</a></section>;
+  const visible = entries.filter(entry => tab === "watched" ? entry.watchedAt || entry.score !== null : entry[tab]);
+  const stats = [
+    ["Películas vistas", profile?.movies_watched], ["Episodios vistos", profile?.episodes_watched],
+    ["Promedio / 5", profile?.average_score != null ? Number(profile.average_score).toFixed(1) : null],
+    ["Seguidores", profile?.followers], ["Siguiendo", profile?.following],
+  ];
   return <section className="social-profile">
-    <h1>{account.user.display_name}</h1>
-    <p>@{account.user.username}</p>
-    <div className="chips">
-      <a className="chip" href="#/favoritos">Favoritos</a>
-      <a className="chip" href="#/quiero-ver">Quiero ver</a>
-      <a className="chip" href="#/ya-vi">Ya vi</a>
-      <a className="chip" href="#/acceso">Mi sesión</a>
-    </div>
-    <h2>Tus calificaciones</h2>
-    {account.loading && <p role="status">Cargando tus calificaciones…</p>}
-    {!account.loading && !account.error && !ratings.length && <p>Aún no has guardado calificaciones. Abre una película o un episodio para calificarlo.</p>}
-    {ratings.map((entry) => {
-      const episode = entry.item.media_type === "episode";
-      const link = "#/" + (entry.item.media_type === "movie" ? "pelicula/" : "serie/")
-        + (episode ? entry.item.seriesId : entry.item.id) + "?critica=" + entry.id;
-      return <article className="review-row glass" key={entry.id}>
-        <h3><a href={link}>{entry.item.title}</a></h3>
-        {episode && <p>Temporada {entry.item.season} · Episodio {entry.item.episode}</p>}
-        <p>{entry.score}/5</p>
-        {entry.review && <p>{entry.spoiler ? "Tu crítica contiene spoilers." : entry.review}</p>}
-        <a href={link}>Ver o editar mi calificación</a>
+    <header className="profile-heading">
+      {profile?.avatar_url ? <img className="social-avatar large" style={{objectFit:"cover"}} alt="" src={profile.avatar_url} />
+        : <span className="social-avatar large" style={{"--avatar-color":"#6575aa"}}>{user.display_name[0]}</span>}
+      <div className="profile-info">
+        <div className="profile-name"><h1>{user.display_name}</h1><a className="button glass" href="#/acceso">Mi sesión</a></div>
+        <div className="profile-stats">{stats.map(([label,value]) => <div key={label}><strong>{value ?? "—"}</strong><span>{label}</span></div>)}</div>
+        <p>@{user.username}</p>{profile?.bio && <p>{profile.bio}</p>}
+      </div>
+    </header>
+    <div className="chips profile-tabs">{lists.map(([key,label]) =>
+      <button key={key} className={"chip" + (tab === key ? " active" : "")} aria-pressed={tab === key} onClick={() => setTab(key)}>{label}</button>)}</div>
+    {loading && <p role="status">Cargando tu perfil…</p>}
+    {!loading && !error && !visible.length && <p className="empty">Todavía no tienes títulos en esta lista.</p>}
+    <div className="movie-grid">{visible.map(entry => {
+      const {item} = entry;
+      const episode = item.media_type === "episode";
+      const path = item.media_type === "movie" ? "pelicula" : "serie";
+      const link = "#/" + path + "/" + (episode ? item.seriesId : item.id) + (entry.score !== null ? "?critica=" + entry.id : "");
+      return <article key={entry.id} className="card account-title">
+        <a href={link}><img loading="lazy" alt="" src={imageUrl(item.backdrop_path || item.poster_path)} />
+          <div className="card-band"><h3>{item.title}</h3>
+            {episode && <p>Temporada {item.season} · Episodio {item.episode}</p>}
+            {entry.score !== null && <p className="warm">Tu calificación · {entry.score}/5</p>}
+            {entry.review && <p>{entry.spoiler ? "Tu crítica contiene spoilers." : entry.review}</p>}
+          </div></a>
       </article>;
-    })}
+    })}</div>
   </section>;
 }

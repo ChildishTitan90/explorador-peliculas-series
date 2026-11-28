@@ -632,3 +632,4 @@
 .profile-entry .plan-notification-dot { position: absolute; top: 1px; right: 1px; box-shadow: 0 0 0 2px #191522; }
 .activity-card.shared-viewing { border: 3px solid transparent; background: linear-gradient(#202027,#202027) padding-box, linear-gradient(135deg,#100e17,#673980,#17111e) border-box; }
 .shared-plans > h3 { margin: 22px 0 10px; }
+.account-title > a > img { display: block; width: 100%; aspect-ratio: 16/9; object-fit: cover; }

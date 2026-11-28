@@ -61,7 +61,7 @@ export function useAccountData(user) {
     }
   }
   return {
-    user, entries, saved,
+    user, entries, saved, profile: owned ? state.profile : null,
     loading: Boolean(userId && !owned),
     error: owned ? state.error : "",
     setList,

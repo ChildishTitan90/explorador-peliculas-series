@@ -153,6 +153,10 @@ export default async function account(request, response) {
       );
     }
     const result = await entries(client, user.id);
+    const { rows: [profile] } = await client.query(
+      `SELECT u.bio,u.avatar_url,s.followers,s.following,s.movies_watched,s.episodes_watched,s.average_score
+       FROM cinepollis.users u JOIN cinepollis.profile_stats s ON s.user_id=u.id WHERE u.id=$1`, [user.id],
+    );
     await client.query("COMMIT");
     client.release();
     client = undefined;
@@ -160,7 +164,7 @@ export default async function account(request, response) {
       console.error("Actividad pendiente de sincronizar; se reintentará al consultar la comunidad.");
     });
     response.statusCode = 200;
-    response.end(JSON.stringify({ userId: user.id, entries: result }));
+    response.end(JSON.stringify({ userId: user.id, entries: result, profile }));
   } catch (error) {
     await client?.query("ROLLBACK").catch(() => {});
     response.statusCode = error.status || 503;
