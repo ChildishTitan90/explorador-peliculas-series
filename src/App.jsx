@@ -80,7 +80,7 @@ export default function App() {
         </div>
       </header>
       <main id="contenido" tabIndex="-1">
-        {page === "actividad" ? <CommunityScreen /> : page === "cuenta" ? <AccountScreen /> : page === "acceso" ? <AccessScreen auth={auth} /> : ["perfil", "personas"].includes(page) ? (
+        {page === "actividad" ? <CommunityScreen /> : page === "cuenta" ? <AccountScreen /> : ["acceso", "registro"].includes(page) ? <AccessScreen key={page} auth={auth} register={page === "registro"} /> : ["perfil", "personas"].includes(page) ? (
           <SocialViews
             key={`${page}:${route.id}`}
             planStore={planStore}
