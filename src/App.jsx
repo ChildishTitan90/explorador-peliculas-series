@@ -75,7 +75,7 @@ export default function App() {
           >
             <Icon name="search" />
           </a>
-          <a href="#/acceso">{auth.user ? auth.user.display_name : "Entrar"}</a>
+          {!auth.user && <a href="#/acceso">Entrar</a>}
           <a
             className="profile-entry"
             href={auth.user ? "#/cuenta" : "#/perfil/pablo"}
@@ -130,7 +130,9 @@ export default function App() {
           ref={(dialog) => { if (dialog && !dialog.open) dialog.showModal(); }}
           onClose={() => setWelcome(false)}>
           <h2 id="welcome-title">Hola, {auth.user.display_name}</h2>
-          <form method="dialog"><button className="button light">Empezar</button></form>
+          <form method="dialog">
+            <button className="button light" onClick={() => { location.hash = "#/"; }}>Empezar</button>
+          </form>
         </dialog>
       )}
       {account.error && <p className="storage-warning" role="alert">{account.error} <button onClick={() => location.reload()}>Volver a cargar</button></p>}
