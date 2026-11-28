@@ -1,7 +1,25 @@
 import { useEffect, useState } from "react";
 import { authRequest } from "../services/authApi";
 import Captcha from "../components/Captcha";
+import { fetchPopularMovies, imageUrl } from "../services/interfaceApi";
 import "./AccessScreen.css";
+
+function MovieArtwork() {
+  const [movie, setMovie] = useState(null);
+  useEffect(() => {
+    const controller = new AbortController();
+    fetchPopularMovies(1 + Math.floor(Math.random() * 5), controller.signal)
+      .then((items) => {
+        const options = items.filter((item) => item.backdrop_path);
+        if (options.length) setMovie(options[Math.floor(Math.random() * options.length)]);
+      }).catch(() => {});
+    return () => controller.abort();
+  }, []);
+  return <figure className="access-art">{movie && <>
+    <img src={imageUrl(movie.backdrop_path, "w1280")} alt="" onError={() => setMovie(null)} />
+    <figcaption>{movie.title}</figcaption>
+  </>}</figure>;
+}
 
 export default function AccessScreen({ auth, register }) {
   const mode = register ? "register" : "login";
@@ -60,7 +78,7 @@ export default function AccessScreen({ auth, register }) {
       {error && <p role="alert">{error}</p>}
     </div></section>
   );
-  return <section className="access-scene">
+  return <section className="access-scene"><div className="access-card"><MovieArtwork />
     <div className="access-panel">
       <h1>{register ? "Crear cuenta" : "Iniciar sesión"}</h1>
       {message ? <><p role="status">{message}</p><a className="button light" href="#/acceso">Iniciar sesión</a></> : <>
@@ -85,6 +103,7 @@ export default function AccessScreen({ auth, register }) {
         <p>{register ? "¿Ya tienes cuenta?" : "¿Primera vez en Cinepollis?"} <a href={register ? "#/acceso" : "#/registro"}>{register ? "Inicia sesión" : "Crea una cuenta"}</a></p>
         <a className="access-guest" href="#/">Continuar como visitante →</a>
       </>}
+    </div>
     </div>
   </section>;
 }

@@ -1,4 +1,12 @@
-.access-scene { min-height: 76vh; display: grid; align-items: center; justify-items: end; padding: clamp(20px, 6vw, 92px); background: linear-gradient(100deg, #080a1120, #0c0b13d9 80%), url("/images/interstellar-bg.jpg") center/cover; border-radius: 24px; }
+.app.access-page {
+  width: 100%; max-width: none; min-height: 100svh; padding: 0;
+  display: grid; grid-template-rows: auto 1fr;
+  background: radial-gradient(ellipse at 12% 18%, #342645, transparent 56%), radial-gradient(ellipse at 85% 85%, #192d48, transparent 60%), #0b0d15;
+}
+.access-page .header { position: static; display: flex; padding: 12px clamp(16px, 4vw, 56px); min-height: 0; height: auto; }
+.access-page :is(.desktop-nav, .mobile-nav, .social-nav-links, footer) { display: none; }
+.access-page main { width: 100%; margin: 0; padding: 0; align-self: center; }
+.access-scene { display: grid; place-items: center; padding: 8px 12px 16px; }
 .access-panel { width: min(100%, 420px); padding: clamp(22px, 4vw, 42px); background: #18171eea; backdrop-filter: blur(18px); border-radius: 24px; box-shadow: 0 24px 65px #0005; }
 .access-panel h1 { font-size: clamp(29px, 4vw, 43px); letter-spacing: -.045em; margin-bottom: 24px; }
 .access-panel form, .access-panel label { display: grid; gap: 8px; }
@@ -15,3 +23,42 @@
 .access-panel [role="alert"] { color: #ffc1c4; font-size: 14px; }
 @media(max-width: 600px) { .access-scene { justify-items: center; padding: 16px; border-radius: 16px; } }
 .auth-captcha { min-height: 65px; overflow-x: auto; }
+
+.access-page .access-panel { width: min(100%, 540px); padding: clamp(16px, 3vh, 30px); }
+.access-panel h1 { margin: 0 0 12px; }
+.access-panel form { gap: 8px; }
+.access-panel label { gap: 3px; }
+.access-panel input { padding: 9px 12px; }
+.access-password input { padding-right: 80px; }
+.access-panel > p, .access-guest { margin: 8px 0 0; }
+@media (min-width: 480px) {
+  .access-panel form:has([name="username"]) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .access-panel form:has([name="username"]) > * { grid-column: 1 / -1; }
+  .access-panel form:has([name="username"]) > label:nth-child(-n+2) { grid-column: auto; align-content: start; }
+}
+.app.access-page .header :is(.desktop-nav, .social-nav-links) { display: none; }
+@media (max-height: 720px) {
+  .app.access-page .header { padding-block: 6px; }
+  .access-page .access-panel { padding-block: 12px; }
+  .access-scene { padding-block: 2px; }
+  .access-panel form { gap: 5px; }
+}
+.app.access-page { grid-template-rows: 1fr; position: relative; }
+.app.access-page .header { position: absolute; inset: 0 auto auto 0; z-index: 1; }
+.app.access-page .access-scene { justify-items: center; }
+@media (max-width: 700px) {
+  .app.access-page { grid-template-rows: auto 1fr auto; }
+  .app.access-page .header { position: static; }
+  .app.access-page::after { content: ""; height: 2.75rem; }
+}
+.app.access-page main { max-width: none; min-height: 0; }
+.access-page .access-scene { padding: 0 16px; }
+.access-card { width: min(1040px, 100%); display: grid; grid-template-columns: 1fr 1fr; overflow: hidden; border-radius: 24px; background: #191921; box-shadow: 0 24px 70px #0006; }
+.access-card .access-panel { width: 100%; align-self: center; box-shadow: none; background: transparent; }
+.access-art { position: relative; margin: 0; min-height: min(58svh, 550px); background: radial-gradient(at 25% 20%, #644668, #202231 60%, #101119); }
+.access-art img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.access-art figcaption { position: absolute; inset: auto 0 0; padding: 4em 24px 24px; background: linear-gradient(transparent, #090a10e8); font-size: 1.3rem; font-weight: 600; }
+@media(max-width: 760px) {
+  .access-card { max-width: 540px; grid-template-columns: 1fr; }
+  .access-art { display: none; }
+}

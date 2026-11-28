@@ -32,10 +32,11 @@ export default function App() {
     detail,
     active,
   } = useAppController(planStore.plans, auth, account);
+  const accessPage = ["acceso", "registro"].includes(page);
   return (
     <AccountContext.Provider value={account}>
     <div
-      className={`app ${detail ? "detail-page" : ""} ${["perfil", "actividad"].includes(page) ? "community-page" : ""}`}
+      className={`app ${accessPage ? "access-page" : ""} ${detail ? "detail-page" : ""} ${["perfil", "actividad"].includes(page) ? "community-page" : ""}`}
     >
       <a
         className="skip-link"
@@ -80,7 +81,7 @@ export default function App() {
         </div>
       </header>
       <main id="contenido" tabIndex="-1">
-        {page === "actividad" ? <CommunityScreen /> : page === "cuenta" ? <AccountScreen /> : ["acceso", "registro"].includes(page) ? <AccessScreen key={page} auth={auth} register={page === "registro"} /> : ["perfil", "personas"].includes(page) ? (
+        {page === "actividad" ? <CommunityScreen /> : page === "cuenta" ? <AccountScreen /> : accessPage ? <AccessScreen key={page} auth={auth} register={page === "registro"} /> : ["perfil", "personas"].includes(page) ? (
           <SocialViews
             key={`${page}:${route.id}`}
             planStore={planStore}
