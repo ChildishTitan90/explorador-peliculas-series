@@ -1,0 +1,64 @@
+import { useState } from "react";
+import { useAccount } from "../application/AccountContext";
+import { imageUrl } from "../services/interfaceApi";
+
+const lists = [
+  ["watched", "Vistas y calificadas"],
+  ["watchlist", "Quiero ver"],
+  ["favorite", "Favoritos"],
+];
+
+export default function AccountScreen({ logout }) {
+  const { user, profile, entries, loading, error } = useAccount();
+  const [tab, setTab] = useState("watched");
+  const [loggingOut, setLoggingOut] = useState(false);
+  const [logoutError, setLogoutError] = useState("");
+  async function endSession() {
+    setLoggingOut(true);
+    setLogoutError("");
+    try {
+      await logout();
+      location.hash = "#/acceso";
+    } catch (failure) {
+      setLogoutError(failure.message);
+      setLoggingOut(false);
+    }
+  }
+  if (!user) return <section className="social-profile"><h1>Tu cuenta</h1><a href="#/acceso">Inicia sesión para ver tus historias.</a></section>;
+  const visible = entries.filter(entry => tab === "watched" ? entry.watchedAt || entry.score !== null : entry[tab]);
+  const stats = [
+    ["Películas vistas", profile?.movies_watched], ["Episodios vistos", profile?.episodes_watched],
+    ["Promedio / 5", profile?.average_score != null ? Number(profile.average_score).toFixed(1) : null],
+    ["Seguidores", profile?.followers], ["Siguiendo", profile?.following],
+  ];
+  return <section className="social-profile">
+    <header className="profile-heading">
+      {profile?.avatar_url ? <img className="social-avatar large" style={{objectFit:"cover"}} alt="" src={profile.avatar_url} />
+        : <span className="social-avatar large" style={{"--avatar-color":"#6575aa"}}>{user.display_name[0]}</span>}
+      <div className="profile-info">
+        <div className="profile-name"><h1>{user.display_name}</h1><button className="button glass" disabled={loggingOut} onClick={endSession}>Cerrar sesión</button></div>
+        {logoutError && <p role="alert">{logoutError}</p>}
+        <div className="profile-stats">{stats.map(([label,value]) => <div key={label}><strong>{value ?? "—"}</strong><span>{label}</span></div>)}</div>
+        <p>@{user.username}</p>{profile?.bio && <p>{profile.bio}</p>}
+      </div>
+    </header>
+    <div className="chips profile-tabs">{lists.map(([key,label]) =>
+      <button key={key} className={"chip" + (tab === key ? " active" : "")} aria-pressed={tab === key} onClick={() => setTab(key)}>{label}</button>)}</div>
+    {loading && <p role="status">Cargando tu perfil…</p>}
+    {!loading && !error && !visible.length && <p className="empty">Todavía no tienes títulos en esta lista.</p>}
+    <div className="movie-grid">{visible.map(entry => {
+      const {item} = entry;
+      const episode = item.media_type === "episode";
+      const path = item.media_type === "movie" ? "pelicula" : "serie";
+      const link = "#/" + path + "/" + (episode ? item.seriesId : item.id) + (entry.score !== null ? "?critica=" + entry.id : "");
+      return <article key={entry.id} className="card account-title">
+        <a href={link}><img loading="lazy" alt="" src={imageUrl(item.backdrop_path || item.poster_path)} />
+          <div className="card-band"><h3>{item.title}</h3>
+            {episode && <p>Temporada {item.season} · Episodio {item.episode}</p>}
+            {entry.score !== null && <p className="warm">Tu calificación · {entry.score}/5</p>}
+            {entry.review && <p>{entry.spoiler ? "Tu crítica contiene spoilers." : entry.review}</p>}
+          </div></a>
+      </article>;
+    })}</div>
+  </section>;
+}
