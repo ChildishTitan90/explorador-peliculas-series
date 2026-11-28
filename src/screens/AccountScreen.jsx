@@ -8,9 +8,22 @@ const lists = [
   ["favorite", "Favoritos"],
 ];
 
-export default function AccountScreen() {
+export default function AccountScreen({ logout }) {
   const { user, profile, entries, loading, error } = useAccount();
   const [tab, setTab] = useState("watched");
+  const [loggingOut, setLoggingOut] = useState(false);
+  const [logoutError, setLogoutError] = useState("");
+  async function endSession() {
+    setLoggingOut(true);
+    setLogoutError("");
+    try {
+      await logout();
+      location.hash = "#/acceso";
+    } catch (failure) {
+      setLogoutError(failure.message);
+      setLoggingOut(false);
+    }
+  }
   if (!user) return <section className="social-profile"><h1>Tu cuenta</h1><a href="#/acceso">Inicia sesión para ver tus historias.</a></section>;
   const visible = entries.filter(entry => tab === "watched" ? entry.watchedAt || entry.score !== null : entry[tab]);
   const stats = [
@@ -23,7 +36,8 @@ export default function AccountScreen() {
       {profile?.avatar_url ? <img className="social-avatar large" style={{objectFit:"cover"}} alt="" src={profile.avatar_url} />
         : <span className="social-avatar large" style={{"--avatar-color":"#6575aa"}}>{user.display_name[0]}</span>}
       <div className="profile-info">
-        <div className="profile-name"><h1>{user.display_name}</h1><a className="button glass" href="#/acceso">Mi sesión</a></div>
+        <div className="profile-name"><h1>{user.display_name}</h1><button className="button glass" disabled={loggingOut} onClick={endSession}>Cerrar sesión</button></div>
+        {logoutError && <p role="alert">{logoutError}</p>}
         <div className="profile-stats">{stats.map(([label,value]) => <div key={label}><strong>{value ?? "—"}</strong><span>{label}</span></div>)}</div>
         <p>@{user.username}</p>{profile?.bio && <p>{profile.bio}</p>}
       </div>

@@ -16,6 +16,11 @@ import CollectionScreen from "./screens/CollectionScreen";
 import "./App.css";
 export default function App() {
   const auth = useAuth();
+  const [welcome, setWelcome] = useState(false);
+  function showWelcome() {
+    location.hash = "#/actividad";
+    setWelcome(true);
+  }
   const account = useAccountData(auth.user);
   const [following, setFollowing] = useState(["ana"]);
   const planStore = useSharedPlans();
@@ -81,7 +86,7 @@ export default function App() {
         </div>
       </header>
       <main id="contenido" tabIndex="-1">
-        {page === "actividad" ? <CommunityScreen /> : page === "cuenta" ? <AccountScreen key={auth.user?.id} /> : accessPage ? <AccessScreen key={page} auth={auth} register={page === "registro"} /> : ["perfil", "personas"].includes(page) ? (
+        {page === "actividad" ? <CommunityScreen /> : page === "cuenta" ? <AccountScreen key={auth.user?.id} logout={auth.logout} /> : accessPage ? <AccessScreen key={page} auth={auth} register={page === "registro"} onLogin={showWelcome} /> : ["perfil", "personas"].includes(page) ? (
           <SocialViews
             key={`${page}:${route.id}`}
             planStore={planStore}
@@ -120,6 +125,14 @@ export default function App() {
           </div>
         )}
       </main>
+      {welcome && auth.user && page === "actividad" && (
+        <dialog className="welcome-dialog" aria-labelledby="welcome-title"
+          ref={(dialog) => { if (dialog && !dialog.open) dialog.showModal(); }}
+          onClose={() => setWelcome(false)}>
+          <h2 id="welcome-title">Hola, {auth.user.display_name}</h2>
+          <form method="dialog"><button className="button light">Empezar</button></form>
+        </dialog>
+      )}
       {account.error && <p className="storage-warning" role="alert">{account.error} <button onClick={() => location.reload()}>Volver a cargar</button></p>}
       {storageError && (
         <p className="storage-warning" role="status">

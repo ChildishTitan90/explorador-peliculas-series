@@ -21,7 +21,7 @@ function MovieArtwork() {
   </>}</figure>;
 }
 
-export default function AccessScreen({ auth, register }) {
+export default function AccessScreen({ auth, register, onLogin }) {
   const mode = register ? "register" : "login";
   const [visible, setVisible] = useState(false);
   const [config, setConfig] = useState(null);
@@ -52,6 +52,7 @@ export default function AccessScreen({ auth, register }) {
 
       } else {
         await auth.login({ ...body, captchaToken });
+        onLogin();
       }
     } catch (failure) {
       setError(failure.message);
@@ -61,21 +62,11 @@ export default function AccessScreen({ auth, register }) {
       setAttempt((value) => value + 1);
     }
   }
-  async function logout() {
-    setBusy(true);
-    setError("");
-    try { await auth.logout(); } catch (failure) { setError(failure.message); }
-    finally { setBusy(false); }
-  }
   if (auth.loading) return <p className="status" role="status">Comprobando tu sesión…</p>;
   if (auth.user) return (
     <section className="access-scene"><div className="access-panel">
       <h1>Hola, {auth.user.display_name}</h1>
-      <p>@{auth.user.username}</p>
-      <p>Tu sesión está abierta.</p>
-      <p><a href="#/cuenta">Ver mis listas y calificaciones</a></p>
-      <button className="button light" disabled={busy} onClick={logout}>Cerrar sesión</button>
-      {error && <p role="alert">{error}</p>}
+      <a className="button light" href="#/actividad">Empezar</a>
     </div></section>
   );
   return <section className="access-scene"><div className="access-card"><MovieArtwork />
