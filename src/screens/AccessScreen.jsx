@@ -66,7 +66,7 @@ export default function AccessScreen({ auth, register, onLogin }) {
   if (auth.user) return (
     <section className="access-scene"><div className="access-panel">
       <h1>Hola, {auth.user.display_name}</h1>
-      <a className="button light" href="#/actividad">Empezar</a>
+      <a className="button light" href="#/">Empezar</a>
     </div></section>
   );
   return <section className="access-scene"><div className="access-card"><MovieArtwork />

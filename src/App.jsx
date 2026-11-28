@@ -18,7 +18,7 @@ export default function App() {
   const auth = useAuth();
   const [welcome, setWelcome] = useState(false);
   function showWelcome() {
-    location.hash = "#/actividad";
+    location.hash = "#/";
     setWelcome(true);
   }
   const account = useAccountData(auth.user);
@@ -125,13 +125,13 @@ export default function App() {
           </div>
         )}
       </main>
-      {welcome && auth.user && page === "actividad" && (
+      {welcome && auth.user && !page && (
         <dialog className="welcome-dialog" aria-labelledby="welcome-title"
           ref={(dialog) => { if (dialog && !dialog.open) dialog.showModal(); }}
           onClose={() => setWelcome(false)}>
           <h2 id="welcome-title">Hola, {auth.user.display_name}</h2>
           <form method="dialog">
-            <button className="button light" onClick={() => { location.hash = "#/"; }}>Empezar</button>
+            <button className="button light">Empezar</button>
           </form>
         </dialog>
       )}
