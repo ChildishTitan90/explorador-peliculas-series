@@ -5,11 +5,19 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "dev:server": "node --watch --env-file-if-exists=.env.server.local server/index.js",
+    "check:db": "node --env-file-if-exists=.env.server.local server/check-databases.js",
     "build": "vite build",
     "lint": "eslint .",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "test:server": "node --test server/*.test.js",
+    "test:acceptance": "node --env-file-if-exists=.env.acceptance.local --test server/social.acceptance.test.js"
   },
   "dependencies": {
+    "argon2": "^0.45.2",
+    "express": "^5.3.0",
+    "mongodb": "^7.9.1",
+    "pg": "^8.23.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
   },
