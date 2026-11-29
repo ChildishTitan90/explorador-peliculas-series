@@ -1,6 +1,6 @@
 import { useId, useRef, useState } from "react";
 
-export default function RatingEditor({ mine, onSave, onDelete }) {
+export default function RatingEditor({ mine, onSave, onDelete, heading }) {
   const [score, setScore] = useState(mine?.score ?? "");
   const [review, setReview] = useState(mine?.review || "");
   const [spoiler, setSpoiler] = useState(mine?.spoiler || false);
@@ -34,7 +34,7 @@ export default function RatingEditor({ mine, onSave, onDelete }) {
       }}
     >
       <fieldset disabled={busy} style={{ border: 0, padding: 0, margin: 0, minWidth: 0 }}>
-      <h3>{mine ? "Tu calificación" : "¿Qué te pareció esta historia?"}</h3>
+      <h3>{heading || (mine ? "Tu calificación" : "¿Qué te pareció esta historia?")}</h3>
       <div
         className="rating-star-picker"
         role="group"

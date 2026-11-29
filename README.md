@@ -1,6 +1,6 @@
 # Cinepollis — Explorador de películas y series
 
-Proyecto desarrollado para el **Tema 3: Programación del lado del cliente — Manejo de frameworks**.
+Proyecto iniciado en el **Tema 3: Programación del lado del cliente — Manejo de frameworks** y ampliado con un backend de Node.js y Express para la Unidad 4.
 
 Cinepollis es una aplicación web que permite explorar películas y series, buscar títulos, consultar sus detalles y organizar colecciones personales.
 
@@ -20,6 +20,9 @@ La aplicación utiliza arreglos de objetos obtenidos de The Movie Database (TMDb
 | React 19 | Construcción de componentes y actualización de la interfaz. |
 | React DOM | Renderizado de la aplicación en el navegador. |
 | Vite 8 | Servidor de desarrollo y generación de la versión de producción. |
+| Node.js y Express 5 | Rutas HTTP del backend y respuestas JSON. |
+| PostgreSQL en Supabase | Cuentas, sesiones, listas y calificaciones persistentes. |
+| MongoDB Atlas | Proyección de la actividad pública. |
 | JavaScript y JSX | Lógica, eventos y estructura de los componentes. |
 | CSS | Diseño visual y adaptación a diferentes pantallas. |
 | Fetch API | Consultas HTTP a TMDb. |
@@ -30,7 +33,7 @@ La aplicación utiliza arreglos de objetos obtenidos de The Movie Database (TMDb
 
 React permite dividir la interfaz en componentes reutilizables y actualizar lo mostrado cuando cambia el estado. Estos conceptos se describen en la [documentación oficial de React](https://es.react.dev/learn).
 
-El proyecto no utiliza un backend propio ni una base de datos. Node.js se emplea para ejecutar las herramientas de desarrollo y compilación.
+El proyecto utiliza un backend de Node.js con Express. Los datos privados y las operaciones de las cuentas se procesan en el servidor; React presenta sus respuestas. Las conexiones a PostgreSQL y MongoDB permanecen en el backend.
 
 ## 3. Instalación de Node.js y npm
 
@@ -116,7 +119,9 @@ Si se modifica `.env`, reiniciar el servidor para cargar los nuevos valores.
 
 | Comando | Función |
 |---|---|
-| `npm run dev` | Iniciar el servidor de desarrollo. |
+| `npm run dev` | Iniciar la interfaz con Vite. |
+| `npm run dev:server` | Iniciar el backend de Express. |
+| `npm run test:server` | Ejecutar las pruebas de rutas HTTP y sincronización de actividad. |
 | `npm run build` | Generar la versión de producción en `dist/`. |
 | `npm run preview` | Revisar localmente la versión compilada. |
 | `npm run lint` | Revisar el código con ESLint. |
@@ -302,9 +307,7 @@ Se pueden agregar y retirar títulos de:
 - Quiero ver.
 - Ya vi.
 
-Los cambios se guardan en `localStorage` con la clave `cinepollis.collection`. Permanecen al recargar el mismo sitio en el mismo navegador.
-
-Las colecciones no se sincronizan entre dispositivos ni con una cuenta de TMDb.
+Sin sesión, los cambios se guardan en `localStorage` con la clave `cinepollis.collection`. Con sesión, las listas y calificaciones se guardan en PostgreSQL mediante el backend y se recuperan al volver a entrar. Los datos locales anteriores no se importan automáticamente a la cuenta ni se sincronizan con una cuenta de TMDb.
 
 ## 12. Navegación y diseño adaptable
 
@@ -361,7 +364,7 @@ Antes de entregar, comprobar:
 | Cambiar el ancho de la ventana | Adaptar tarjetas y navegación. |
 | Ejecutar `npm run build` | Generar la compilación de producción. |
 
-Esta tabla es una guía de comprobación; no representa una suite de pruebas automatizadas.
+Esta tabla es una guía de comprobación manual. Las pruebas automatizadas del backend se ejecutan con `npm run test:server`; comprueban rutas, validaciones y sincronización con dobles de prueba, sin conectarse a bases de datos reales.
 
 Para la demostración en clase se puede seguir el recorrido: inicio, búsqueda, filtros, detalles, favoritos y recarga para mostrar persistencia.
 
@@ -382,7 +385,7 @@ La aplicación es un explorador de información: no reproduce las películas o s
 
 ## 16. Servidor y conexiones privadas
 
-El servidor usa Node.js, PostgreSQL en Supabase y MongoDB Atlas. Su configuración
+El servidor usa Node.js y Express 5, PostgreSQL en Supabase y MongoDB Atlas. Su configuración
 local está en `.env.server.local`, excluido de Git. Consultar los formatos en
 `.env.server.example` y completar `DATABASE_URL` y `MONGODB_URI`.
 Las contraseñas con caracteres especiales deben codificarse para una URL.
@@ -395,6 +398,15 @@ Vite dirige las solicitudes `/api` al servidor local del puerto 3001.
 `npm run check:db` comprueba las conexiones y la lectura de ambas bases sin
 mostrar datos personales ni credenciales. La configuración de red de Atlas debe
 permitir conectarse desde el equipo o servidor.
+
+### Organización de Express
+
+- `server/app.js` crea la aplicación y registra las rutas `/api/health`, `/api/activity`, `/api/auth/:action` y `/api/account/:action`, además de `/api/users/:action`.
+- `server/index.js` inicia el servidor local y cierra sus conexiones al detenerlo.
+- Las entradas de `api/` exportan la misma aplicación Express para las funciones de Vercel; no abren un puerto adicional.
+- Los controladores conservan sus métodos HTTP, validación de sesión, cookies y lectura de JSON mediante `readBody`.
+- Las rutas desconocidas responden con 404 y un objeto JSON en español. Los errores inesperados responden con 500 sin exponer detalles internos.
+- `server/app.test.js` prueba las rutas en un puerto temporal, sin credenciales ni bases de datos.
 
 Las conexiones se reutilizan y PostgreSQL verifica el certificado TLS.
 Si requiere una CA específica, configurar `DATABASE_SSL_CA` con su certificado
@@ -430,20 +442,51 @@ su token anterior. La página confirma actividad una vez por minuto cuando
 está visible y se usó recientemente. Consultar la sesión no renueva actividad.
 
 Los correos aún no se verifican y la recuperación de contraseña está pendiente.
-Los perfiles de ejemplo, seguidores y planes compartidos conservan sus datos de
-demostración. La página Actividad utiliza las calificaciones públicas reales.
+La búsqueda de personas, los perfiles y sus relaciones usan cuentas registradas en PostgreSQL. Los planes compartidos del prototipo siguen siendo locales y su backend está pendiente. La página Actividad utiliza las calificaciones públicas reales.
 
 ### Listas y calificaciones personales
 
-Aplicar las migraciones de `database/postgresql` en orden, incluida
-`009_presentacion_titulos.sql`. Configurar `TMDB_API_KEY` (o `TMDB_READ_TOKEN`)
+Aplicar las migraciones de `database/postgresql` en orden, incluidas
+`009_presentacion_titulos.sql`, `010_privacidad_social.sql` y
+`011_calificaciones_temporada.sql`. Configurar `TMDB_API_KEY` (o `TMDB_READ_TOKEN`)
 en el servidor para verificar los títulos contra TMDb.
 
 Con sesión iniciada, Favoritos, Quiero ver, Ya vi y las calificaciones se
 guardan en Supabase y se recuperan al volver a entrar. Mi cuenta muestra las
-calificaciones de películas y episodios; el promedio de una serie se calcula
-con sus episodios calificados. Una nota implica que el título ya fue visto.
+calificaciones de películas, temporadas y episodios. Una nota implica que el
+título ya fue visto. Calificar una temporada no genera notas ni registros de
+vista para todos sus episodios.
 Eliminar una nota conserva el estado de visto y las demás listas.
+En Mi cuenta, Calificadas muestra únicamente notas vigentes (incluido cero).
+Al eliminar una nota, el título sale de Calificadas y permanece en Vistas;
+Favoritos y Quiero ver conservan sus propios filtros.
+Calificadas, Vistas, Quiero ver y Favoritos muestran hasta tres tarjetas por
+vista. Si hay más, las flechas permiten recorrerlas y el contador indica
+la vista actual y el total. Cada cambio de pestaña vuelve a su primera vista.
+Los promedios de temporadas siguen utilizando todas las notas, incluidas
+las que están en otras vistas.
+
+En el detalle de una serie se puede elegir **Temporada completa** o **Por
+episodio**. La valoración general de una temporada se guarda por separado:
+se usa mientras no existan episodios calificados en esa temporada. Cuando se
+califica algún episodio, el promedio usa exclusivamente los episodios con nota.
+Editar o eliminar notas recalcula el promedio; al retirar todas las notas de
+episodios, vuelve a utilizarse la valoración general, si existe. Cero es una
+nota válida; los episodios sin nota no cuentan. La escala admite pasos de
+media estrella entre 0 y 5 y los promedios se muestran con dos decimales.
+
+Por ejemplo, una valoración general de 3.5 da un promedio de 3.5. Al calificar
+dos episodios con 5 y 3, el promedio pasa a 4. La valoración general no se
+cuenta como un tercer episodio. El promedio de la serie conserva el peso de
+cada episodio calificado y usa la nota general de aquellas temporadas que
+todavía no tienen episodios calificados. Las estadísticas personales aplican
+la misma exclusión para no duplicar las notas generales.
+
+Para una base que ya tiene 010, el propietario de las tablas y vistas debe
+ejecutar únicamente 011 una vez. La migración conserva las entradas existentes,
+admite títulos de tipo season y actualiza las vistas season_scores,
+series_scores y profile_stats. Hasta aplicarla, la interfaz mantiene disponible
+la calificación por episodio y deshabilita la opción de temporada completa.
 
 `GET /api/account/entries` consulta los registros de la sesión.
 `POST /api/account/list` asigna un estado a una lista y
@@ -451,6 +494,16 @@ Eliminar una nota conserva el estado de visto y las demás listas.
 El servidor verifica la sesión y obtiene la identidad del usuario de su cookie;
 el identificador del cuerpo solo sirve para detectar cambios de cuenta.
 Las escrituras son transaccionales y usan títulos verificados con TMDb.
+Para una temporada, title contiene kind: "season", su id de TMDb, seriesId y
+season. Para un episodio se utiliza kind: "episode" y también episode.
+El backend comprueba esos identificadores contra TMDb; el cliente no decide
+el nombre ni los metadatos que se guardan.
+
+Las respuestas de cuenta incluyen seasonScores y seriesScores. Cada resumen
+de temporada informa score (promedio efectivo), generalScore (nota general),
+ratedEpisodes y source ("season" o "episodes"). profile.season_ratings_enabled
+indica si está instalada la migración 011. Los perfiles públicos incluyen
+estos resúmenes solo cuando el historial es público o lo consulta el dueño.
 
 Sin sesión, las listas siguen guardándose en el navegador. Estos datos previos
 no se importan automáticamente a una cuenta. Las calificaciones requieren
@@ -459,7 +512,7 @@ iniciar sesión.
 ### Actividad pública en MongoDB
 
 `GET /api/activity` devuelve hasta 20 calificaciones públicas con paginación
-por cursor. Incluye películas y episodios; las críticas con spoilers requieren
+por cursor. Incluye películas, temporadas y episodios; las críticas con spoilers requieren
 pulsar Mostrar crítica. Nunca devuelve correos, contraseñas o tokens.
 
 El servidor transfiere `activity_outbox` de Supabase a la colección `activity`
@@ -474,6 +527,8 @@ Las notas eliminadas se ocultan mediante documentos sin crítica ni actor.
 Cada lectura verifica además en Supabase que la nota y el historial sigan
 siendo públicos y actuales. Favoritos y Quiero ver no generan publicaciones.
 Editar una nota conserva su fecha original y no crea publicaciones duplicadas.
+Una publicación de temporada muestra la valoración general guardada; el promedio
+efectivo se consulta en el detalle y en los resúmenes de la API.
 El botón Actualizar vuelve a consultar la comunidad; no hay proceso programado
 independiente ni actualización automática en tiempo real.
 
@@ -482,3 +537,26 @@ independiente ni actualización automática en tiempo real.
 Los datos e imágenes del catálogo proceden de The Movie Database.
 
 Este producto utiliza la API de TMDb, pero TMDb no lo respalda ni certifica.
+
+## Funciones sociales
+
+Para actualizar una base hasta 009, ejecutar primero `database/postgresql/010_privacidad_social.sql` y después `database/postgresql/011_calificaciones_temporada.sql`. Si ya tiene 010, ejecutar solo 011. Para una instalación nueva, usar `database/postgresql/instalar.sql` desde psql. La configuración del servidor se explica en este README.
+
+Actividad permite buscar cuentas registradas por nombre o @usuario. Cada resultado abre su perfil; seguir/dejar de seguir persiste en PostgreSQL. Mi cuenta permite ocultar el historial; el servidor omite títulos, notas, críticas y estadísticas a otros visitantes. Las listas de favoritos y pendientes siempre son personales.
+
+La búsqueda espera 300 ms y cancela solicitudes obsoletas. Muestra hasta 20 resultados; seguidores y seguidos tienen páginas de 20 cuentas.
+
+`npm run test:acceptance` usa TEST_DATABASE_URL de .env.acceptance.local y una base local exclusiva. Las cuentas y PostgreSQL son reales; los servicios externos se simulan. Sin esa variable el test se omite.
+
+La compra simulada y el historial de compras siguen pendientes para completar todos los requisitos de la profesora.
+
+Rutas sociales principales:
+
+| Método y ruta | Función |
+|---|---|
+| GET /api/users/search?q=texto | Buscar cuentas por nombre o @usuario. |
+| GET /api/users/profile?username=usuario | Leer un perfil respetando su privacidad. |
+| GET /api/users/followers?username=usuario | Listar seguidores con paginación. |
+| GET /api/users/following?username=usuario | Listar seguidos con paginación. |
+| POST /api/users/follow | Seguir o dejar de seguir desde la sesión actual. |
+| POST /api/account/privacy | Cambiar la privacidad del historial propio. |

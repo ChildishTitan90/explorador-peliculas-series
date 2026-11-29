@@ -223,3 +223,13 @@ export default async function auth(request, response) {
     response.end(JSON.stringify({ error: error.status ? error.message : "El servicio no está disponible. Intenta más tarde." }));
   }
 }
+
+export async function validateSession(client, request, userId) {
+  // Login, logout-sensitive writes, and account changes serialize on this row.
+  await client.query("SELECT id FROM cinepollis.users WHERE id=$1 FOR UPDATE", [userId]);
+  const result = await client.query(
+    "SELECT user_id FROM cinepollis.login_sessions WHERE token_hash=$1 AND expires_at>clock_timestamp() AND user_id=$2",
+    [tokenDigest(request), userId],
+  );
+  if (!result.rowCount) fail(401, "Tu sesión terminó. Vuelve a entrar.");
+}

@@ -21,10 +21,15 @@ export function getPostgres() {
     for (const option of ["sslmode", "sslcert", "sslkey", "sslrootcert"]) {
       connection.searchParams.delete(option);
     }
+    const localOnly = ["localhost", "127.0.0.1", "[::1]"].includes(connection.hostname);
+    const disableTls = process.env.DATABASE_SSL_MODE === "disable";
+    if (disableTls && (!localOnly || process.env.VERCEL || process.env.NODE_ENV === "production")) {
+      throw new Error("DATABASE_SSL_DISABLE_LOCAL_ONLY");
+    }
     const ca = process.env.DATABASE_SSL_CA?.replaceAll("\\n", "\n");
     postgres = new Pool({
       connectionString: connection.toString(),
-      ssl: { rejectUnauthorized: true, ...(ca ? { ca } : {}) },
+      ssl: disableTls ? false : { rejectUnauthorized: true, ...(ca ? { ca } : {}) },
       max: 3,
       connectionTimeoutMillis: 8000,
       idleTimeoutMillis: 10000,

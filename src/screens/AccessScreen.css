@@ -18,6 +18,8 @@
 .access-password input { padding-right: 80px; }
 .access-password button { position: absolute; inset: 0 4px 0 auto; background: transparent; padding-inline: 10px; color: var(--warm); }
 .access-panel form > .button { margin-top: 6px; }
+.access-panel .access-login-link { display: flex; width: fit-content; margin: 12px auto 0; }
+.access-panel h1.access-success-title { text-align: center; text-wrap: balance; }
 .access-panel > p, .access-guest { display: block; font-size: 14px; text-align: center; margin-top: 19px; }
 .access-panel p a { color: var(--warm); text-decoration: underline; }
 .access-panel [role="alert"] { color: #ffc1c4; font-size: 14px; }

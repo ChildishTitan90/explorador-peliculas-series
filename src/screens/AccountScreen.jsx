@@ -1,16 +1,30 @@
 import { useState } from "react";
 import { useAccount } from "../application/AccountContext";
-import { imageUrl } from "../services/interfaceApi";
+import AccountHistory from "../components/AccountHistory";
+import "../social/social.css";
 
 const lists = [
-  ["watched", "Vistas y calificadas"],
+  ["rated", "Calificadas"],
+  ["watched", "Vistas"],
   ["watchlist", "Quiero ver"],
   ["favorite", "Favoritos"],
 ];
 
 export default function AccountScreen({ logout }) {
-  const { user, profile, entries, loading, error } = useAccount();
-  const [tab, setTab] = useState("watched");
+  const { user, profile, entries, loading, error, setPrivacy } = useAccount();
+  const [privacySaving, setPrivacySaving] = useState(false);
+  const [privacyNotice, setPrivacyNotice] = useState("");
+  async function changePrivacy(event) {
+    const enabled = event.target.checked;
+    setPrivacySaving(true);
+    setPrivacyNotice("");
+    try {
+      await setPrivacy(enabled);
+      setPrivacyNotice(enabled ? "Tu historial ahora es público." : "Tu historial ahora es privado.");
+    } catch (failure) { setPrivacyNotice(failure.message); }
+    finally { setPrivacySaving(false); }
+  }
+  const [tab, setTab] = useState("rated");
   const [loggingOut, setLoggingOut] = useState(false);
   const [logoutError, setLogoutError] = useState("");
   async function endSession() {
@@ -25,7 +39,14 @@ export default function AccountScreen({ logout }) {
     }
   }
   if (!user) return <section className="social-profile"><h1>Tu cuenta</h1><a href="#/acceso">Inicia sesión para ver tus historias.</a></section>;
-  const visible = entries.filter(entry => tab === "watched" ? entry.watchedAt || entry.score !== null : entry[tab]);
+  const visible = entries.filter(entry => tab === "rated" ? entry.score !== null
+    : tab === "watched" ? Boolean(entry.watchedAt) : entry[tab]);
+  const emptyMessages = {
+    rated: "Todavía no tienes calificaciones guardadas.",
+    watched: "Todavía no has marcado títulos como vistos.",
+    watchlist: "Todavía no tienes títulos en Quiero ver.",
+    favorite: "Todavía no tienes títulos en Favoritos.",
+  };
   const stats = [
     ["Películas vistas", profile?.movies_watched], ["Episodios vistos", profile?.episodes_watched],
     ["Promedio / 5", profile?.average_score != null ? Number(profile.average_score).toFixed(1) : null],
@@ -38,27 +59,22 @@ export default function AccountScreen({ logout }) {
       <div className="profile-info">
         <div className="profile-name"><h1>{user.display_name}</h1><button className="button glass" disabled={loggingOut} onClick={endSession}>Cerrar sesión</button></div>
         {logoutError && <p role="alert">{logoutError}</p>}
-        <div className="profile-stats">{stats.map(([label,value]) => <div key={label}><strong>{value ?? "—"}</strong><span>{label}</span></div>)}</div>
+        <div className="profile-stats">{stats.map(([label,value]) => label === "Seguidores" || label === "Siguiendo" ? <a key={label} href={"#/personas/" + user.username + (label === "Seguidores" ? "/seguidores" : "/seguidos")}><strong>{value ?? "—"}</strong><span>{label}</span></a> : <div key={label}><strong>{value ?? "—"}</strong><span>{label}</span></div>)}</div>
         <p>@{user.username}</p>{profile?.bio && <p>{profile.bio}</p>}
       </div>
     </header>
-    <div className="chips profile-tabs">{lists.map(([key,label]) =>
+    <section className="history-privacy" aria-labelledby="history-privacy-title">
+      <h2 id="history-privacy-title">Privacidad de tu historial</h2>
+      <label><input type="checkbox" checked={profile?.public_history ?? true} disabled={loading || Boolean(error) || privacySaving} onChange={changePrivacy} /> Historial público</label>
+      <p>Al desactivarlo, otras personas no podrán consultar tus títulos vistos, calificaciones ni críticas. Tú conservarás el acceso.</p>
+      <p role="status">{privacySaving ? "Guardando privacidad…" : privacyNotice}</p>
+    </section>
+    <div className="chips profile-tabs" role="group" aria-label="Filtrar títulos de tu cuenta">{lists.map(([key,label]) =>
       <button key={key} className={"chip" + (tab === key ? " active" : "")} aria-pressed={tab === key} onClick={() => setTab(key)}>{label}</button>)}</div>
+    {tab === "rated" && <p className="social-caption">Al eliminar una nota, el título sale de Calificadas y se conserva en Vistas.</p>}
+    {tab === "watched" && <p className="social-caption">Títulos vistos, con o sin calificación.</p>}
     {loading && <p role="status">Cargando tu perfil…</p>}
-    {!loading && !error && !visible.length && <p className="empty">Todavía no tienes títulos en esta lista.</p>}
-    <div className="movie-grid">{visible.map(entry => {
-      const {item} = entry;
-      const episode = item.media_type === "episode";
-      const path = item.media_type === "movie" ? "pelicula" : "serie";
-      const link = "#/" + path + "/" + (episode ? item.seriesId : item.id) + (entry.score !== null ? "?critica=" + entry.id : "");
-      return <article key={entry.id} className="card account-title">
-        <a href={link}><img loading="lazy" alt="" src={imageUrl(item.backdrop_path || item.poster_path)} />
-          <div className="card-band"><h3>{item.title}</h3>
-            {episode && <p>Temporada {item.season} · Episodio {item.episode}</p>}
-            {entry.score !== null && <p className="warm">Tu calificación · {entry.score}/5</p>}
-            {entry.review && <p>{entry.spoiler ? "Tu crítica contiene spoilers." : entry.review}</p>}
-          </div></a>
-      </article>;
-    })}</div>
+    {!loading && !error && !visible.length && <p className="empty">{emptyMessages[tab]}</p>}
+    <AccountHistory key={user.id + ":" + tab} entries={visible} own pageSize={3} />
   </section>;
 }

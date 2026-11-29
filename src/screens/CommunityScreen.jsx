@@ -1,4 +1,5 @@
 import { useState } from "react";
+import UserSearch from "../components/UserSearch";
 import { useResource } from "../application/useResource";
 import { Status } from "../components/ui";
 import { imageUrl } from "../presentation/moviePresentation";
@@ -15,16 +16,18 @@ function PublicReview({ entry }) {
   const [show, setShow] = useState(false);
   const title = entry.title;
   const episode = title.kind === "episode";
-  const link = "#/" + (title.kind === "movie" ? "pelicula/" : "serie/") + (episode ? title.seriesTmdbId : title.tmdbId);
+  const season = title.kind === "season";
+  const link = "#/" + (title.kind === "movie" ? "pelicula/" : "serie/") + (episode || season ? title.seriesTmdbId : title.tmdbId);
   return <article className="activity-card">
     <a className="activity-photo" href={link} aria-label={"Ver " + title.name}>
       <img src={imageUrl(title.backdropPath || title.posterPath)} alt="" loading="lazy" />
     </a>
     <div className="activity-card-content">
-      <div className="activity-byline"><span>{entry.actor.displayName} <small>@{entry.actor.username}</small></span>
+      <div className="activity-byline"><a href={"#/perfil/" + entry.actor.username}>{entry.actor.displayName} <small>@{entry.actor.username}</small></a>
         <b aria-label={entry.score + " de 5 estrellas"}>★ {entry.score}/5</b></div>
       <h3><a href={link}>{title.name}</a></h3>
       {episode && <p>Temporada {title.seasonNumber} · Episodio {title.episodeNumber}</p>}
+      {season && <p>Temporada {title.seasonNumber} · Valoración general</p>}
       {entry.review && (entry.spoiler && !show
         ? <button className="spoiler-button" onClick={() => setShow(true)}>Contiene spoilers · Mostrar crítica</button>
         : <p>{entry.review}</p>)}
@@ -38,6 +41,7 @@ export default function CommunityScreen() {
   const cursor = cursors.at(-1);
   const resource = useResource(signal => loadActivity(cursor, signal), [cursor]);
   return <section className="social-activity">
+    <UserSearch />
     <div className="activity-heading"><h1>Actividad de la comunidad</h1>
       <button className="button glass" onClick={resource.retry}>Actualizar</button></div>
     <p>Calificaciones y críticas de personas con historial público.</p>
