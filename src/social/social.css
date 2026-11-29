@@ -632,4 +632,61 @@
 .profile-entry .plan-notification-dot { position: absolute; top: 1px; right: 1px; box-shadow: 0 0 0 2px #191522; }
 .activity-card.shared-viewing { border: 3px solid transparent; background: linear-gradient(#202027,#202027) padding-box, linear-gradient(135deg,#100e17,#673980,#17111e) border-box; }
 .shared-plans > h3 { margin: 22px 0 10px; }
-.account-title > a > img { display: block; width: 100%; aspect-ratio: 16/9; object-fit: cover; }
+/* El historial necesita altura de contenido para mostrar nombre, nota y crítica. */
+.card.account-title { display: flex; flex-direction: column; align-self: start; height: auto; aspect-ratio: auto; min-width: 0; }
+.card.account-title > a { height: auto; flex: none; }
+.account-title > a > img { display: block; width: 100%; height: auto; aspect-ratio: 16/9; object-fit: cover; }
+.account-history-grid { scroll-margin-top: 24px; }
+.account-history-pagination { display: flex; align-items: center; justify-content: center; gap: 18px; margin-block: 28px 8px; }
+.account-history-pagination > span { min-width: 116px; color: var(--muted); font-size: 14px; font-variant-numeric: tabular-nums; text-align: center; }
+.account-history-pagination .account-page-button { width: 48px; height: 48px; background: #ffffff14; }
+.account-history-pagination .account-page-button:hover:not(:disabled) { background: #ffffff26; }
+.account-history-pagination .account-page-button:disabled { background: #ffffff14; opacity: .35; cursor: default; }
+
+
+/* Cuentas registradas: búsqueda, perfiles y privacidad. */
+.user-search { max-width: 760px; margin-bottom: 44px; }
+.user-search label { display: block; margin-bottom: 8px; }
+.user-search input[type="search"] { width: 100%; min-height: 48px; padding: 12px 16px; border: 1px solid #ffffff36; border-radius: 14px; background: #202126; color: var(--text); font: inherit; }
+.user-search .social-caption { margin-top: 8px; }
+.registered-users { list-style: none; padding: 0; display: grid; gap: 8px; margin: 16px 0; }
+.registered-users .person-link { min-height: 56px; padding: 8px; border-radius: 12px; overflow-wrap: anywhere; }
+.registered-users .person-link:hover { background: #ffffff0d; }
+.registered-users .social-avatar { background: #4f5d85; flex: none; }
+.registered-users small { display: block; color: var(--muted); }
+.history-privacy { margin: 28px 0; padding-block: 20px; border-block: 1px solid #ffffff24; }
+.history-privacy h2 { font-size: 22px; margin-bottom: 14px; }
+.history-privacy label { display: flex; align-items: center; gap: 12px; min-height: 44px; width: fit-content; cursor: pointer; }
+.history-privacy input { width: 22px; height: 22px; accent-color: var(--warm); }
+.history-privacy p { max-width: 65ch; color: var(--muted); line-height: 1.6; }
+.history-privacy [role="status"]:empty { display: none; }
+.account-review { padding: 16px 20px 20px; overflow-wrap: anywhere; line-height: 1.6; }
+.account-review-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 24px; margin-bottom: 5px; }
+.account-review-heading h4 { min-width: 0; margin: 0; overflow: hidden; color: var(--muted); font-size: 14px; font-weight: 600; line-height: 1.5; white-space: nowrap; text-overflow: ellipsis; }
+.account-review-toggle { flex: none; min-height: 24px; padding: 0 2px; background: transparent; color: var(--warm); font-size: 13px; font-weight: 600; line-height: 1.5; text-decoration: underline; text-underline-offset: 3px; }
+.account-review-toggle:hover { color: var(--text); }
+.account-review-text { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; min-height: 3.2em; max-height: 3.2em; overflow: hidden; white-space: pre-wrap; font-size: 14px; line-height: 1.6; }
+.account-review-text.expanded { display: block; -webkit-line-clamp: unset; line-clamp: unset; max-height: none; }
+.account-review-empty { color: var(--muted); }
+.account-review-preview { display: flex; align-items: flex-start; min-height: 3.2em; font-size: 14px; line-height: 1.6; }
+.account-review .spoiler-button { margin-top: 0; padding: 6px 10px; font-size: 13px; line-height: 1.5; }
+.account-title .card-band { min-width: 0; }
+.social-profile > h2 { margin-block: 32px 16px; }
+.profile-stats a { display: inline-flex; align-items: baseline; min-height: 44px; padding-block: 10px; text-decoration: underline; text-underline-offset: 4px; }
+.user-search input:focus-visible, .registered-users a:focus-visible, .history-privacy input:focus-visible { outline: 2px solid var(--warm); outline-offset: 4px; }
+.social-profile button:disabled, .history-privacy input:disabled { opacity: .65; cursor: wait; }
+@media (max-width: 600px) {
+  .user-search { margin-bottom: 32px; }
+  .activity-heading { flex-wrap: wrap; gap: 12px; }
+  .profile-stats { gap: 8px 18px; }
+  .history-privacy h2 { font-size: 20px; }
+}
+
+/* Calificación de temporada y promedio de episodios. */
+.season-rating-summary { margin-block: 18px; line-height: 1.6; max-width: 700px; }
+.season-rating-summary strong { color: var(--warm); font-variant-numeric: tabular-nums; }
+.season-rating-summary p + p, .general-rating-help { color: var(--muted); font-size: 14px; line-height: 1.6; }
+.social-ratings .rating-mode { display: flex; flex-wrap: wrap; justify-content: flex-start; gap: 10px; margin-block: 16px; }
+.social-ratings .season-select { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-block: 16px; }
+.social-ratings .season-select select { max-width: 100%; min-width: 0; }
+.general-rating-help { max-width: 65ch; }

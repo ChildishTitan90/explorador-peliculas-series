@@ -1,9 +1,10 @@
 import { getPostgres } from "./databases.js";
-import { currentUser, tokenDigest, readBody, originAllowed, fail } from "./auth.js";
+import { currentUser, tokenDigest, readBody, originAllowed, fail, validateSession } from "./auth.js";
 import { tmdbTitle } from "./tmdb.js";
 import { syncActivity } from "./activity.js";
+import { ratingSummaries } from "../src/domain/ratingSummary.js";
 
-async function entries(client, userId) {
+export async function accountEntries(client, userId) {
   const { rows } = await client.query(
     `SELECT e.id,e.favorite,e.watchlist,e.watched_at,e.score,e.review,e.spoiler,
        e.first_rated_at,t.kind,t.tmdb_id,t.title,t.poster_path,t.backdrop_path,
@@ -20,16 +21,6 @@ async function entries(client, userId) {
       seriesId: row.series_tmdb_id === null ? null : Number(row.series_tmdb_id),
       season: row.season_number, episode: row.episode_number },
   }));
-}
-
-async function validateSession(client, request, userId) {
-  // Login, logout-sensitive writes, and account changes serialize on this row.
-  await client.query("SELECT id FROM cinepollis.users WHERE id=$1 FOR UPDATE", [userId]);
-  const result = await client.query(
-    "SELECT user_id FROM cinepollis.login_sessions WHERE token_hash=$1 AND expires_at>clock_timestamp() AND user_id=$2",
-    [tokenDigest(request), userId],
-  );
-  if (!result.rowCount) fail(401, "Tu sesión terminó. Vuelve a entrar.");
 }
 
 async function storeTitle(client, title) {
@@ -70,7 +61,7 @@ async function markUnwatched(client, userId, titleId, kind) {
 
 async function changeList(client, userId, title, titleId, body) {
   const columns = { favoritos: "favorite", "quiero-ver": "watchlist", "ya-vi": "watched_at" };
-  if (!Object.hasOwn(columns, body.list) || typeof body.enabled !== "boolean" || title.kind === "episode") {
+  if (!Object.hasOwn(columns, body.list) || typeof body.enabled !== "boolean" || !["movie", "tv"].includes(title.kind)) {
     fail(400, "La lista o su valor no son válidos.");
   }
   await client.query(
@@ -106,7 +97,7 @@ async function changeList(client, userId, title, titleId, body) {
 }
 
 async function changeRating(client, userId, title, titleId, body) {
-  if (title.kind === "tv") fail(400, "Califica los episodios para obtener el promedio de la serie.");
+  if (title.kind === "tv") fail(400, "Califica una temporada o sus episodios para obtener el promedio de la serie.");
   if (body.remove === true) {
     await client.query(
       "UPDATE cinepollis.entries SET score=NULL WHERE user_id=$1 AND title_id=$2", [userId, titleId],
@@ -134,27 +125,38 @@ export default async function account(request, response) {
     const user = await currentUser(request);
     if (!user) fail(401, "Inicia sesión para guardar tus historias.");
     const reading = request.method === "GET" && action === "entries";
-    const writing = request.method === "POST" && ["list", "rating"].includes(action);
+    const writing = request.method === "POST" && ["list", "rating", "privacy"].includes(action);
     if (!reading && !writing) fail(405, "Método o ruta no admitidos.");
     if (writing && !originAllowed(request)) fail(403, "Origen de solicitud no permitido.");
     const body = writing ? await readBody(request) : null;
     if (writing && body.userId !== user.id) fail(409, "La cuenta cambió. Recarga tus datos antes de guardar.");
-    const title = writing ? await tmdbTitle(body.title) : null;
+    if (action === "list" && body?.title?.kind === "season") fail(400, "Las listas admiten películas y series completas.");
+    const title = writing && action !== "privacy" ? await tmdbTitle(body.title) : null;
     client = await getPostgres().connect();
     await client.query("BEGIN");
     await validateSession(client, request, user.id);
+    if (title?.kind === "season") {
+      const { rows: [feature] } = await client.query("SELECT to_regclass('cinepollis.unique_season_position') IS NOT NULL AS enabled");
+      if (!feature.enabled) fail(503, "La calificación de temporadas todavía no está habilitada.");
+    }
     if (writing) {
-      const titleId = await storeTitle(client, title);
-      if (action === "list") await changeList(client, user.id, title, titleId, body);
-      else await changeRating(client, user.id, title, titleId, body);
+      if (action === "privacy") {
+        if (typeof body.publicHistory !== "boolean") fail(400, "La privacidad debe ser pública o privada.");
+        await client.query("UPDATE cinepollis.users SET public_history=$2 WHERE id=$1", [user.id, body.publicHistory]);
+      } else {
+        const titleId = await storeTitle(client, title);
+        if (action === "list") await changeList(client, user.id, title, titleId, body);
+        else await changeRating(client, user.id, title, titleId, body);
+      }
       await client.query(
         "UPDATE cinepollis.login_sessions SET last_seen_at=clock_timestamp() WHERE token_hash=$1",
         [tokenDigest(request)],
       );
     }
-    const result = await entries(client, user.id);
+    const result = await accountEntries(client, user.id);
     const { rows: [profile] } = await client.query(
-      `SELECT u.bio,u.avatar_url,s.followers,s.following,s.movies_watched,s.episodes_watched,s.average_score
+      `SELECT u.bio,u.avatar_url,u.public_history,
+       to_regclass('cinepollis.unique_season_position') IS NOT NULL AS season_ratings_enabled,s.followers,s.following,s.movies_watched,s.episodes_watched,s.average_score
        FROM cinepollis.users u JOIN cinepollis.profile_stats s ON s.user_id=u.id WHERE u.id=$1`, [user.id],
     );
     await client.query("COMMIT");
@@ -164,7 +166,7 @@ export default async function account(request, response) {
       console.error("Actividad pendiente de sincronizar; se reintentará al consultar la comunidad.");
     });
     response.statusCode = 200;
-    response.end(JSON.stringify({ userId: user.id, entries: result, profile }));
+    response.end(JSON.stringify({ userId: user.id, entries: result, profile, ...ratingSummaries(result) }));
   } catch (error) {
     await client?.query("ROLLBACK").catch(() => {});
     response.statusCode = error.status || 503;

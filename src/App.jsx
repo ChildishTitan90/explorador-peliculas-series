@@ -5,12 +5,13 @@ import { AccountContext } from "./application/AccountContext";
 import { useAccountData } from "./application/useAccountData";
 import AccountScreen from "./screens/AccountScreen";
 import CommunityScreen from "./screens/CommunityScreen";
-import SocialViews from "./social/SocialViews";
+import ProfileScreen from "./screens/ProfileScreen";
+import PeopleScreen from "./screens/PeopleScreen";
 import Icon from "./components/Icon";
 import { Brand } from "./components/ui";
 import { NAV } from "./presentation/moviePresentation";
 import { Home, Catalog, Detail, Modal } from "./application/controllers";
-import { useSharedPlans, needsPlanResponse } from "./application/useSharedPlans";
+import { useSharedPlans } from "./application/useSharedPlans";
 import { useAppController } from "./application/useAppController";
 import CollectionScreen from "./screens/CollectionScreen";
 import "./App.css";
@@ -22,9 +23,7 @@ export default function App() {
     setWelcome(true);
   }
   const account = useAccountData(auth.user);
-  const [following, setFollowing] = useState(["ana"]);
   const planStore = useSharedPlans();
-  const pendingPlans = planStore.plans.some((p) => needsPlanResponse(p, "pablo"));
   const {
     route,
     saved,
@@ -41,7 +40,7 @@ export default function App() {
   return (
     <AccountContext.Provider value={account}>
     <div
-      className={`app ${accessPage ? "access-page" : ""} ${detail ? "detail-page" : ""} ${["perfil", "actividad", "cuenta"].includes(page) ? "community-page" : ""}`}
+      className={`app ${accessPage ? "access-page" : ""} ${detail ? "detail-page" : ""} ${["perfil", "personas", "actividad", "cuenta"].includes(page) ? "community-page" : ""}`}
     >
       <a
         className="skip-link"
@@ -78,26 +77,18 @@ export default function App() {
           {!auth.user && <a href="#/acceso">Entrar</a>}
           <a
             className="profile-entry"
-            href={auth.user ? "#/cuenta" : "#/perfil/pablo"}
-            aria-label={auth.user ? "Ver mi cuenta" : pendingPlans ? "Ver perfil de demostración, planes pendientes" : "Ver perfil de demostración"}
+            href={auth.user ? "#/cuenta" : "#/acceso"}
+            aria-label={auth.user ? "Ver mi cuenta" : "Iniciar sesión"}
           >
-            {auth.user ? auth.user.display_name[0] : "P"}{!auth.user && pendingPlans && <span className="plan-notification-dot" aria-hidden="true" />}
+            {auth.user ? auth.user.display_name[0] : <Icon name="user" />}
           </a>
         </div>
       </header>
       <main id="contenido" tabIndex="-1">
-        {page === "actividad" ? <CommunityScreen /> : page === "cuenta" ? <AccountScreen key={auth.user?.id} logout={auth.logout} /> : accessPage ? <AccessScreen key={page} auth={auth} register={page === "registro"} onLogin={showWelcome} /> : ["perfil", "personas"].includes(page) ? (
-          <SocialViews
-            key={`${page}:${route.id}`}
-            planStore={planStore}
-            page={page}
-            following={following}
-            setFollowing={setFollowing}
-            saved={saved}
-            toggle={toggle}
-            username={route.id}
-            scope={page === "personas" ? route.section : route.id}
-          />
+        {page === "actividad" ? <CommunityScreen /> : page === "cuenta" ? <AccountScreen key={auth.user?.id} logout={auth.logout} /> : accessPage ? <AccessScreen key={page} auth={auth} register={page === "registro"} onLogin={showWelcome} /> : page === "perfil" ? (
+          <ProfileScreen key={route.id + ":" + auth.user?.id} username={route.id} />
+        ) : page === "personas" ? (
+          <PeopleScreen key={route.id + ":" + route.section} username={route.id} section={route.section} />
         ) : !page ? (
           <Home {...{ saved, toggle }} />
         ) : ["explorar", "peliculas", "series"].includes(page) ? (

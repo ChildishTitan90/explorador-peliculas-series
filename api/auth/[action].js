@@ -1,1 +1,1 @@
-export { default } from "../../server/auth.js";
+export { default } from "../../server/app.js";

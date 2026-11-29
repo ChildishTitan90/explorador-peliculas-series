@@ -1,4 +1,10 @@
 const paths = {
+  user: (
+    <>
+      <circle cx="12" cy="7" r="4" />
+      <path d="M5 21v-2a7 7 0 0 1 14 0v2" />
+    </>
+  ),
   activity: <path d="M2 12h5l3-8 4 16 3-8h5" />,
   search: (
     <>

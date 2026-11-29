@@ -8,6 +8,7 @@ export function useAccountData(user) {
   const [state, setState] = useState({ userId: null, entries: [], error: "", loading: false });
   const queue = useRef(Promise.resolve());
   const loads = useRef(0);
+  const [revision, setRevision] = useState(0);
   useEffect(() => {
     if (!userId) return;
     let active = true;
@@ -29,12 +30,12 @@ export function useAccountData(user) {
       active = false;
       document.removeEventListener("visibilitychange", foreground);
     };
-  }, [userId]);
+  }, [userId, revision]);
   const owned = userId && state.userId === userId;
   const entries = owned ? state.entries : [];
   const saved = emptyLists();
   for (const entry of entries) {
-    if (entry.item.media_type === "episode") continue;
+    if (["episode", "season"].includes(entry.item.media_type)) continue;
     if (entry.favorite) saved.favoritos.push(entry.item);
     if (entry.watchlist) saved["quiero-ver"].push(entry.item);
     if (entry.watchedAt) saved["ya-vi"].push(entry.item);
@@ -62,9 +63,12 @@ export function useAccountData(user) {
   }
   return {
     user, entries, saved, profile: owned ? state.profile : null,
+    seasonRatingsEnabled: Boolean(owned && state.profile?.season_ratings_enabled),
     loading: Boolean(userId && !owned),
     error: owned ? state.error : "",
     setList,
+    refresh: () => setRevision(value => value + 1),
+    setPrivacy: publicHistory => mutate("privacy", { publicHistory }),
     saveRating: (item, rating) => mutate("rating", { title: titleIdentity(item), ...rating }),
     removeRating: (item) => mutate("rating", { title: titleIdentity(item), remove: true }),
   };

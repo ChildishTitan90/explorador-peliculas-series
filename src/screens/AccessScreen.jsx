@@ -71,8 +71,10 @@ export default function AccessScreen({ auth, register, onLogin }) {
   );
   return <section className="access-scene"><div className="access-card"><MovieArtwork />
     <div className="access-panel">
-      <h1>{register ? "Crear cuenta" : "Iniciar sesión"}</h1>
-      {message ? <><p role="status">{message}</p><a className="button light" href="#/acceso">Iniciar sesión</a></> : <>
+      <h1 className={message ? "access-success-title" : undefined}>
+        {message ? "¡Cuenta creada con éxito!" : register ? "Crear cuenta" : "Iniciar sesión"}
+      </h1>
+      {message ? <><p role="status">Ya puedes iniciar sesión.</p><a className="button light access-login-link" href="#/acceso">Iniciar sesión</a></> : <>
         <form onSubmit={submit}>
           {register && <>
             <label>Nombre visible<input name="displayName" autoComplete="name" maxLength={60} required /></label>
