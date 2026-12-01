@@ -690,3 +690,18 @@
 .social-ratings .season-select { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-block: 16px; }
 .social-ratings .season-select select { max-width: 100%; min-width: 0; }
 .general-rating-help { max-width: 65ch; }
+.together-title { height: auto; aspect-ratio: auto; }
+.together-title > a { display: block; height: auto; }
+.together-title img { display: block; width: 100%; aspect-ratio: 16/9; object-fit: cover; }
+.watch-together h2 { margin-bottom: 8px; }
+.watch-together .movie-grid { width: 100%; }
+.shared-plans > div > h3 { margin: 22px 0 10px; }
+.shared-plans > div > p { color: var(--muted); }
+.account-title.shared-viewing { border: 3px solid transparent; background: linear-gradient(#202027,#202027) padding-box, linear-gradient(135deg,#100e17,#673980,#17111e) border-box; }
+.account-title .shared-with { color: #d6b9e6; }
+
+.social-profile button.friend-add[data-saved='true']:disabled { cursor: default; }
+
+.social-profile .card.together-title { height: auto; align-self: start; }
+.social-profile .card.together-title > a { height: auto; }
+.social-profile .card.together-title > a > img { height: auto; aspect-ratio: 16 / 9; }

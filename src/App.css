@@ -1661,3 +1661,9 @@ footer small {
   background: rgba(217, 197, 166, 0.2);
   color: var(--warm);
 }
+
+.save-notice { position: fixed; z-index: 1000; right: 1rem; bottom: 1rem; max-width: min(360px, calc(100vw - 2rem)); padding: .75rem 1rem; border-radius: 12px; background: #302432; color: #fff; box-shadow: 0 8px 28px #0008; font-size: .88rem; }
+@media (max-width: 700px) { .save-notice { bottom: 5.5rem; } }
+
+.button.watchlist-selected { background: #e3d2b5; color: #17130f; border: 1px solid #f1e3cb; }
+.button.watchlist-selected:hover { background: #f1e3cb; }

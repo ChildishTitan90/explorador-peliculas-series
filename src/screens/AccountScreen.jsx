@@ -1,6 +1,9 @@
 import { useState } from "react";
 import { useAccount } from "../application/AccountContext";
 import AccountHistory from "../components/AccountHistory";
+import MonthlyStatistics from "../components/MonthlyStatistics";
+import SharedPlans from "../components/SharedPlans";
+import { pendingPlan } from "../application/useRealPlans";
 import "../social/social.css";
 
 const lists = [
@@ -8,10 +11,12 @@ const lists = [
   ["watched", "Vistas"],
   ["watchlist", "Quiero ver"],
   ["favorite", "Favoritos"],
+  ["statistics", "Estadísticas"],
+  ["plans", "Planes juntos"],
 ];
 
-export default function AccountScreen({ logout }) {
-  const { user, profile, entries, loading, error, setPrivacy } = useAccount();
+export default function AccountScreen({ logout, planStore }) {
+  const { user, profile, entries, loading, error, setPrivacy, refresh: accountRefresh } = useAccount();
   const [privacySaving, setPrivacySaving] = useState(false);
   const [privacyNotice, setPrivacyNotice] = useState("");
   async function changePrivacy(event) {
@@ -70,11 +75,13 @@ export default function AccountScreen({ logout }) {
       <p role="status">{privacySaving ? "Guardando privacidad…" : privacyNotice}</p>
     </section>
     <div className="chips profile-tabs" role="group" aria-label="Filtrar títulos de tu cuenta">{lists.map(([key,label]) =>
-      <button key={key} className={"chip" + (tab === key ? " active" : "")} aria-pressed={tab === key} onClick={() => setTab(key)}>{label}</button>)}</div>
+      <button key={key} className={"chip" + (tab === key ? " active" : "")} aria-pressed={tab === key} onClick={() => setTab(key)}>{label}{key === "plans" && planStore.plans.some(plan => pendingPlan(plan, user.id)) && <span className="plan-notification-dot" aria-label="Tienes respuestas pendientes" />}</button>)}</div>
+    {tab === "statistics" ? <MonthlyStatistics username={user.username} /> : tab === "plans" ? <SharedPlans store={planStore} user={user} refreshAccount={accountRefresh} /> : <>
     {tab === "rated" && <p className="social-caption">Al eliminar una nota, el título sale de Calificadas y se conserva en Vistas.</p>}
     {tab === "watched" && <p className="social-caption">Títulos vistos, con o sin calificación.</p>}
     {loading && <p role="status">Cargando tu perfil…</p>}
     {!loading && !error && !visible.length && <p className="empty">{emptyMessages[tab]}</p>}
     <AccountHistory key={user.id + ":" + tab} entries={visible} own pageSize={3} />
+    </>}
   </section>;
 }

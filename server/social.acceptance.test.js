@@ -19,8 +19,9 @@ test("cuentas y funciones sociales con PostgreSQL real", { skip: !process.env.TE
     const url = String(input);
     if (url === "https://challenges.cloudflare.com/turnstile/v0/siteverify") return Promise.resolve(Response.json({ success: true }));
     if (url.startsWith("https://api.themoviedb.org/3/movie/")) {
-      return Promise.resolve(Response.json({ id: 550, title: "Título de aceptación", release_date: "1999-10-15", genres: [], vote_average: 8 }));
+      return Promise.resolve(Response.json({ id: Number(new URL(url).pathname.split("/").pop()), title: "Título de aceptación", release_date: "1999-10-15", genres: [], vote_average: 8 }));
     }
+    if (url.startsWith("https://api.themoviedb.org/3/tv/999123")) return Promise.resolve(Response.json({ id:999123,name:"Serie de planes",genres:[] }));
     if (url.startsWith("https://api.themoviedb.org/3/tv/1399")) {
       const path = new URL(url).pathname;
       if (path === "/3/tv/1399") return Promise.resolve(Response.json({ id: 1399, name: "Serie de aceptación", genres: [] }));
@@ -106,6 +107,115 @@ test("cuentas y funciones sociales con PostgreSQL real", { skip: !process.env.TE
       assert.equal((await request("/api/users/followers?username=" + b.username)).data.users[0].id, userA.id);
       assert.equal((await request("/api/users/following?username=" + a.username)).data.users[0].id, userB.id);
     });
+    await t.test("planes compartidos respetan invitación, votos, concurrencia y confirmación de ambos", async () => {
+      const pg = getPostgres();
+      const { rows: [title] } = await pg.query(
+        "INSERT INTO cinepollis.titles(kind,tmdb_id,title) VALUES('tv',999123,'Serie de planes') ON CONFLICT(kind,tmdb_id) DO UPDATE SET title=excluded.title RETURNING id",
+      );
+      await pg.query("INSERT INTO cinepollis.entries(user_id,title_id,watchlist) VALUES($1,$3,true),($2,$3,true) ON CONFLICT(user_id,title_id) DO UPDATE SET watchlist=true,watched_at=NULL", [userA.id,userB.id,title.id]);
+      await pg.query("UPDATE cinepollis.users SET public_history=false WHERE id=$1", [userB.id]);
+      const publicProfile = await request("/api/users/profile?username=" + b.username, { cookie:cookieA });
+      assert.equal(publicProfile.data.watchlist.some(item => item.id === 999123), true);
+      assert.equal(Object.hasOwn(publicProfile.data, "entries"), false);
+      await pg.query("UPDATE cinepollis.users SET public_history=true WHERE id=$1", [userB.id]);
+      assert.equal((await request("/api/plans/list")).status, 401);
+      assert.equal((await request("/api/plans/invite", { cookie:cookieA,body:{userId:userB.id,username:b.username,kind:"tv"} })).status, 409);
+      assert.equal((await request("/api/plans/invite", { cookie:cookieA,origin:"https://no-permitido.invalid",body:{userId:userA.id,username:b.username,kind:"tv"} })).status, 403);
+      const candidates = await request("/api/plans/candidates?username=" + b.username + "&kind=tv", { cookie: cookieA });
+      assert.equal(candidates.status, 200);
+      assert.equal(candidates.data.titles.some(item => item.id === 999123), true);
+      const invite = await request("/api/plans/invite", { cookie: cookieA, body: { userId:userA.id,username:b.username,kind:"tv" } });
+      assert.equal(invite.status, 200);
+      const id = invite.data.plan.id;
+      assert.equal(invite.data.plan.state, "invited");
+      assert.equal((await request("/api/plans/invite", { cookie:cookieB,body:{userId:userB.id,username:a.username,kind:"tv"} })).status, 409);
+      assert.equal((await request("/api/plans/respond", { cookie:cookieA,body:{userId:userA.id,planId:id,accept:true} })).status, 409);
+      const accepted = await request("/api/plans/respond", { cookie:cookieB,body:{userId:userB.id,planId:id,accept:true} });
+      assert.equal(accepted.data.plan.state, "vote");
+      const titleId = accepted.data.plan.titleId;
+      const votes = await Promise.all([
+        request("/api/plans/vote", { cookie:cookieA,body:{userId:userA.id,planId:id,titleId,accept:true} }),
+        request("/api/plans/vote", { cookie:cookieB,body:{userId:userB.id,planId:id,titleId,accept:true} }),
+      ]);
+      assert.deepEqual(votes.map(v=>v.status),[200,200]);
+      let result = await request("/api/plans/list", { cookie:cookieA });
+      assert.equal(result.data.plans.find(p=>p.id===id).state,"agreed");
+      assert.equal((await request("/api/plans/seen", { cookie:cookieA,body:{userId:userA.id,planId:id} })).data.plan.state,"agreed");
+      const undoPending = await request("/api/account/list", { cookie:cookieA,body:{userId:userA.id,list:"ya-vi",enabled:false,title:{kind:"tv",id:999123}} });
+      assert.equal(undoPending.status,200);
+      const resetPlan = (await request("/api/plans/list", { cookie:cookieA })).data.plans.find(plan => plan.id === id);
+      assert.equal(resetPlan.senderSeen,null);
+      assert.equal((await request("/api/plans/seen", { cookie:cookieA,body:{userId:userA.id,planId:id} })).status,200);
+      result = await request("/api/plans/seen", { cookie:cookieB,body:{userId:userB.id,planId:id} });
+      assert.equal(result.data.plan.state,"complete");
+      const rows=await pg.query("SELECT count(*)::int AS total FROM cinepollis.entries WHERE title_id=$1 AND user_id IN($2,$3) AND watched_at IS NOT NULL AND NOT watchlist", [title.id,userA.id,userB.id]);
+      assert.equal(rows.rows[0].total,2);
+      const account = await request("/api/account/entries", { cookie:cookieA });
+      const shared = account.data.entries.find(entry => entry.item.id === 999123);
+      assert.equal(shared.sharedWith[0].username,b.username);
+      const publicShared = await request("/api/users/profile?username=" + a.username, { cookie:cookieB });
+      assert.equal(publicShared.data.entries.find(entry => entry.item.id === 999123).sharedWith[0].username, b.username);
+      const remove = await request("/api/account/list", { cookie:cookieA, body:{userId:userA.id,list:"ya-vi",enabled:false,title:{kind:"tv",id:999123}} });
+      assert.equal(remove.status,409);
+      assert.equal((await request("/api/plans/seen", { cookie:cookieA,body:{userId:userA.id,planId:id} })).status,409);
+      await pg.query("DELETE FROM cinepollis.entries WHERE title_id=$1 AND user_id IN($2,$3)", [title.id,userA.id,userB.id]);
+    });
+    await t.test("rechazos cambian la propuesta y confirmar película registra ambas vistas", async () => {
+      const pg = getPostgres();
+      const { rows: titles } = await pg.query(
+        "INSERT INTO cinepollis.titles(kind,tmdb_id,title) VALUES('movie',999124,'Película planes A'),('movie',999125,'Película planes B') ON CONFLICT(kind,tmdb_id) DO UPDATE SET title=excluded.title RETURNING id",
+      );
+      for (const title of titles) await pg.query(
+        "INSERT INTO cinepollis.entries(user_id,title_id,watchlist) VALUES($1,$3,true),($2,$3,true) ON CONFLICT(user_id,title_id) DO UPDATE SET watchlist=true,watched_at=NULL",
+        [userA.id,userB.id,title.id],
+      );
+      const invite = await request("/api/plans/invite", { cookie:cookieA,body:{userId:userA.id,username:b.username,kind:"movie"} });
+      assert.equal(invite.status,200);
+      const id=invite.data.plan.id;
+      const accepted=await request("/api/plans/respond", { cookie:cookieB,body:{userId:userB.id,planId:id,accept:true} });
+      const first=accepted.data.plan.titleId;
+      const rejected=await request("/api/plans/vote", { cookie:cookieA,body:{userId:userA.id,planId:id,titleId:first,accept:false} });
+      assert.equal(rejected.data.plan.state,"vote");
+      const second=rejected.data.plan.titleId;
+      assert.notEqual(second,first);
+      assert.equal((await request("/api/plans/vote", { cookie:cookieA,body:{userId:userA.id,planId:id,titleId:first,accept:false} })).status,409);
+      await request("/api/plans/vote", { cookie:cookieA,body:{userId:userA.id,planId:id,titleId:second,accept:true} });
+      const vote=await request("/api/plans/vote", { cookie:cookieB,body:{userId:userB.id,planId:id,titleId:second,accept:true} });
+      assert.equal(vote.data.plan.state,"agreed");
+      const aSeen=await request("/api/plans/seen", { cookie:cookieA,body:{userId:userA.id,planId:id} });
+      assert.equal(aSeen.data.plan.state,"agreed");
+      const viewsA=await pg.query("SELECT count(*)::int AS total FROM cinepollis.movie_views WHERE user_id=$1 AND title_id=$2", [userA.id,second]);
+      assert.equal(viewsA.rows[0].total,1);
+      const undoPending = await request("/api/account/list", { cookie:cookieA,body:{userId:userA.id,list:"ya-vi",enabled:false,title:{kind:"movie",id:Number(vote.data.plan.title.id)}} });
+      assert.equal(undoPending.status,200);
+      const resetPlan = (await request("/api/plans/list", { cookie:cookieA })).data.plans.find(plan => plan.id === id);
+      assert.equal(resetPlan.senderSeen,null);
+      assert.equal((await request("/api/plans/seen", { cookie:cookieA,body:{userId:userA.id,planId:id} })).status,200);
+      const bSeen=await request("/api/plans/seen", { cookie:cookieB,body:{userId:userB.id,planId:id} });
+      assert.equal(bSeen.data.plan.state,"complete");
+      const remove = await request("/api/account/list", { cookie:cookieA, body:{userId:userA.id,list:"ya-vi",enabled:false,title:{kind:"movie",id:Number(vote.data.plan.title.id)}} });
+      assert.equal(remove.status,409);
+      const both=await pg.query("SELECT count(*)::int AS total FROM cinepollis.movie_views WHERE user_id IN($1,$2) AND title_id=$3", [userA.id,userB.id,second]);
+      assert.equal(both.rows[0].total,2);
+      await pg.query("DELETE FROM cinepollis.movie_views WHERE user_id IN($1,$2) AND title_id=ANY($3::bigint[])", [userA.id,userB.id,titles.map(t=>t.id)]);
+      await pg.query("DELETE FROM cinepollis.entries WHERE user_id IN($1,$2) AND title_id=ANY($3::bigint[])", [userA.id,userB.id,titles.map(t=>t.id)]);
+    });
+    await t.test("volver a ver registra una vista por día y conserva el historial", async () => {
+      const title = { kind: "movie", id: 999128 };
+      const pg = getPostgres();
+      const body = { userId: userA.id, title };
+      assert.equal((await request("/api/account/rewatch", { cookie: cookieA, body })).status, 409);
+      const added = await request("/api/account/list", { cookie: cookieA, body: { ...body, list: "ya-vi", enabled: true } });
+      assert.equal(added.status, 200);
+      assert.equal((await request("/api/account/rewatch", { cookie: cookieA, body })).status, 409);
+      await pg.query("UPDATE cinepollis.movie_views SET day=cinepollis.today_mx()-1 WHERE user_id=$1 AND title_id=(SELECT id FROM cinepollis.titles WHERE kind='movie' AND tmdb_id=$2)", [userA.id, title.id]);
+      const attempts = await Promise.all([request("/api/account/rewatch", { cookie: cookieA, body }), request("/api/account/rewatch", { cookie: cookieA, body })]);
+      assert.deepEqual(attempts.map(r=>r.status).sort(), [200,409]);
+      const result = await pg.query("SELECT count(*)::int AS total FROM cinepollis.movie_views WHERE user_id=$1 AND title_id=(SELECT id FROM cinepollis.titles WHERE kind='movie' AND tmdb_id=$2)", [userA.id,title.id]);
+      assert.equal(result.rows[0].total,2);
+      await pg.query("DELETE FROM cinepollis.movie_views WHERE user_id=$1 AND title_id=(SELECT id FROM cinepollis.titles WHERE kind='movie' AND tmdb_id=$2)",[userA.id,title.id]);
+      await pg.query("DELETE FROM cinepollis.entries WHERE user_id=$1 AND title_id=(SELECT id FROM cinepollis.titles WHERE kind='movie' AND tmdb_id=$2)",[userA.id,title.id]);
+    });
     await t.test("listas y calificaciones pertenecen a la sesión autenticada", async () => {
       const title = { kind: "movie", id: 550 };
       assert.equal((await request("/api/account/list", { cookie: cookieA, body: { userId: userB.id, list: "favoritos", enabled: true, title } })).status, 409);
@@ -141,6 +251,55 @@ test("cuentas y funciones sociales con PostgreSQL real", { skip: !process.env.TE
       assert.ok(rows[0].total >= 4, "El cambio de privacidad genera un evento de proyección.");
       assert.equal((await request("/api/account/privacy", { cookie: cookieA, body: { userId: userB.id, publicHistory: true } })).status, 409);
       assert.equal((await request("/api/account/privacy", { cookie: cookieB, body: { userId: userB.id, publicHistory: "false" } })).status, 400);
+    });
+    await t.test("estadísticas respetan períodos y privacidad", async () => {
+      const query = "/api/users/statistics?username=" + b.username;
+      const own = await request(query + "&period=week", { cookie: cookieB });
+      assert.equal(own.status, 200);
+      assert.equal(own.data.total, 1);
+      assert.equal(own.data.historyVisible, true);
+      assert.equal(own.data.history.length, 1);
+      assert.equal(own.data.buckets[0].count, 1);
+      const visitor = await request(query + "&period=month", { cookie: cookieA });
+      assert.equal(visitor.status, 200);
+      assert.equal(visitor.data.total, 1);
+      assert.equal(visitor.data.historyVisible, false);
+      assert.deepEqual(visitor.data.history, []);
+      assert.deepEqual(visitor.data.buckets, []);
+      const old = await request(query + "&period=year&date=2020-06-10", { cookie: cookieB });
+      assert.equal(old.status, 200);
+      assert.equal(old.data.start, "2020-01-01");
+      assert.equal(old.data.end, "2021-01-01");
+      assert.equal(old.data.total, 0);
+      assert.equal((await request(query + "&period=week&date=2024-02-30")).status, 400);
+      assert.equal((await request(query + "&period=invalid")).status, 400);
+      assert.equal((await request(query + "&period=year&date=0000-01-01")).status, 400);
+
+      await getPostgres().query(`INSERT INTO cinepollis.movie_views(user_id,title_id,day)
+        SELECT $1, t.id, day::date FROM cinepollis.titles t
+        CROSS JOIN generate_series(date '2020-01-01', date '2020-02-29', interval '1 day') day
+        WHERE t.kind='movie' AND t.tmdb_id=550`, [userB.id]);
+      const leapMonth = await request(query + "&period=month&date=2020-02-15", { cookie: cookieB });
+      assert.equal(leapMonth.data.start, "2020-02-01");
+      assert.equal(leapMonth.data.end, "2020-03-01");
+      assert.equal(leapMonth.data.total, 29);
+      const spanningWeek = await request(query + "&period=week&date=2020-02-29", { cookie: cookieB });
+      assert.equal(spanningWeek.data.start, "2020-02-24");
+      assert.equal(spanningWeek.data.end, "2020-03-02");
+      assert.equal(spanningWeek.data.total, 6);
+      const newYearWeek = await request(query + "&period=week&date=2020-12-31", { cookie: cookieB });
+      assert.equal(newYearWeek.data.start, "2020-12-28");
+      assert.equal(newYearWeek.data.end, "2021-01-04");
+      assert.equal(newYearWeek.data.total, 0);
+      const oldYear = await request(query + "&period=year&date=2020-12-31", { cookie: cookieB });
+      assert.equal(oldYear.data.total, 60);
+      assert.equal(oldYear.data.rank, "Bronce");
+      assert.ok(oldYear.data.badges.some(badge => badge.year === 2020 && badge.rank === "Bronce" && badge.views === 60));
+      const publicSummary = await request(query + "&period=year&date=2020-12-31", { cookie: cookieA });
+      assert.equal(publicSummary.data.total, 60);
+      assert.equal(publicSummary.data.rank, "Bronce");
+      assert.deepEqual(publicSummary.data.history, []);
+      assert.deepEqual(publicSummary.data.buckets, []);
     });
     await t.test("sesión, seguimiento, listas y privacidad sobreviven al reinicio HTTP y del pool", async () => {
       await stop(); await closeDatabases(); await start();

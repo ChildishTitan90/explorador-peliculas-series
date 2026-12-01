@@ -9,6 +9,11 @@ export function useAccountData(user) {
   const queue = useRef(Promise.resolve());
   const loads = useRef(0);
   const [revision, setRevision] = useState(0);
+  const [pending, setPending] = useState([]);
+  const pendingRef = useRef([]);
+  const nextId = useRef(0);
+  const [notice, setNotice] = useState("");
+  useEffect(() => { if (!notice) return; const timer = setTimeout(() => setNotice(""), 4000); return () => clearTimeout(timer); }, [notice]);
   useEffect(() => {
     if (!userId) return;
     let active = true;
@@ -40,6 +45,15 @@ export function useAccountData(user) {
     if (entry.watchlist) saved["quiero-ver"].push(entry.item);
     if (entry.watchedAt) saved["ya-vi"].push(entry.item);
   }
+  for (const change of pending.filter(change => change.userId === userId)) {
+    const matches = entry => entry.id === change.item.id && entry.media_type === change.item.media_type;
+    saved[change.list] = saved[change.list].filter(entry => !matches(entry));
+    if (change.enabled) {
+      saved[change.list].push(change.item);
+      if (change.list === "quiero-ver") saved["ya-vi"] = saved["ya-vi"].filter(entry => !matches(entry));
+      if (change.list === "ya-vi") saved["quiero-ver"] = saved["quiero-ver"].filter(entry => !matches(entry));
+    }
+  }
   function mutate(action, body) {
     loads.current++;
     const operation = queue.current.catch(() => {}).then(async () => {
@@ -55,18 +69,34 @@ export function useAccountData(user) {
     return operation;
   }
   async function setList(list, item, enabled) {
+    if (!["favoritos", "quiero-ver", "ya-vi"].includes(list)) {
+      try { await mutate("list", { list, title: titleIdentity(item), enabled }); }
+      catch (error) { setNotice(error.message || "No se pudo guardar el cambio."); }
+      return;
+    }
+    const matching = pendingRef.current.filter(change => change.userId === userId && change.list === list && change.item.id === item.id && change.item.media_type === item.media_type);
+    if (matching.length) enabled = !matching[matching.length - 1].enabled;
+    const change = { id: ++nextId.current, userId, list, item, enabled };
+    pendingRef.current = [...pendingRef.current, change];
+    setPending(pendingRef.current);
     try {
       await mutate("list", { list, title: titleIdentity(item), enabled });
-    } catch (error) {
-      setState((previous) => previous.userId === userId ? { ...previous, error: error.message } : previous);
+    } catch {
+      // El estado vuelve al último valor confirmado.
+    } finally {
+      pendingRef.current = pendingRef.current.filter(entry => entry.id !== change.id);
+      setPending(pendingRef.current);
     }
   }
+
   return {
     user, entries, saved, profile: owned ? state.profile : null,
     seasonRatingsEnabled: Boolean(owned && state.profile?.season_ratings_enabled),
     loading: Boolean(userId && !owned),
     error: owned ? state.error : "",
+    notice,
     setList,
+    rewatch: item => mutate("rewatch", { title: titleIdentity(item) }),
     refresh: () => setRevision(value => value + 1),
     setPrivacy: publicHistory => mutate("privacy", { publicHistory }),
     saveRating: (item, rating) => mutate("rating", { title: titleIdentity(item), ...rating }),
