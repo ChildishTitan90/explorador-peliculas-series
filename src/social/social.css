@@ -705,3 +705,60 @@
 .social-profile .card.together-title { height: auto; align-self: start; }
 .social-profile .card.together-title > a { height: auto; }
 .social-profile .card.together-title > a > img { height: auto; aspect-ratio: 16 / 9; }
+
+/* Cabecera del perfil público */
+.social-profile .profile-heading { align-items: center; gap: clamp(24px, 5vw, 72px); }
+.social-profile .profile-info { flex: 1; }
+.social-profile .profile-stats { display: flex; flex-wrap: wrap; gap: 12px 26px; margin: 18px 0 20px; }
+.social-profile .profile-stats a, .social-profile .profile-stats > div { display: flex; flex-direction: column; align-items: flex-start; justify-content: center; min-height: 48px; padding: 0; text-decoration: none; }
+.social-profile .profile-stats strong { font-size: 21px; margin: 0; line-height: 1.2; }
+.social-profile .profile-stats span { margin-top: 4px; font-size: 13px; }
+.social-profile .profile-stats a:hover span { text-decoration: underline; }
+@media (max-width: 700px) {
+  .social-profile .profile-heading { align-items: flex-start; text-align: left; gap: 18px; }
+  .social-profile .profile-name, .social-profile .profile-stats { justify-content: flex-start; }
+  .social-profile .profile-stats { gap: 14px 20px; }
+}
+
+.social-profile .profile-stats { column-gap: clamp(28px, 3vw, 48px); row-gap: 18px; }
+.social-profile .profile-stats a, .social-profile .profile-stats > div { align-items: center; text-align: center; }
+
+.ranked-avatar { position: relative; flex: none; width: fit-content; border-radius: 50%; --ring-color: transparent; }
+.ranked-avatar .social-avatar { --avatar-color: #6575aa; object-fit: cover; box-shadow: 0 0 0 4px var(--ring-color); }
+.ranked-avatar.rank-bronze { --ring-color: #ba805d; }
+.ranked-avatar.rank-silver { --ring-color: #bfc6d3; }
+.ranked-avatar.rank-gold { --ring-color: #e3bd62; }
+.ranked-avatar.rank-platinum { --ring-color: #9fdded; }
+.ranked-avatar-tooltip { position: absolute; z-index: 8; top: calc(100% + 10px); left: 50%; transform: translateX(-50%); padding: 7px 10px; border-radius: 9px; background: #282632; color: #fff; font-size: 12px; white-space: nowrap; opacity: 0; pointer-events: none; }
+.ranked-avatar:hover .ranked-avatar-tooltip, .ranked-avatar:focus-visible .ranked-avatar-tooltip { opacity: 1; }
+.ranked-avatar:focus-visible { outline: 2px solid #fff; outline-offset: 7px; }
+
+.profile-name .ranked-name.rank-bronze { color: #e3ac8d; }
+.profile-name .ranked-name.rank-silver { color: #d3d9e4; }
+.profile-name .ranked-name.rank-gold { color: #e8c67a; }
+.profile-name .ranked-name.rank-platinum { color: #a7deed; }
+
+.rank-demo-label { display: block; color: var(--muted); font-size: 12px; font-weight: 400; margin-top: 4px; }
+
+/* Los rangos anuales aumentan su presencia gradualmente. */
+.profile-name .ranked-name[class*="rank-"] { font-weight: 750; }
+.profile-name .ranked-name.rank-bronze { color: #dca483; text-shadow: 0 1px 12px #ae6b3829; }
+.profile-name .ranked-name.rank-silver { color: #e2e8f2; text-shadow: 0 1px 14px #ced9eb45; }
+.profile-name .ranked-name.rank-gold { color: #f1cf80; text-shadow: 0 1px 16px #d6a83355; font-weight: 800; }
+.profile-name .ranked-name.rank-platinum { color: #b9eaf6; font-weight: 850; background: linear-gradient(115deg, #d4f8ff 2%, #8ecbe8 24%, #fff 44%, #a9d5ff 62%, #e6d6ff 80%, #a3eced 100%); background-clip: text; -webkit-background-clip: text; -webkit-text-fill-color: transparent; filter: drop-shadow(0 1px 11px #80ddff60); }
+.profile-name .ranked-name.rank-platinum .rank-demo-label { -webkit-text-fill-color: #aaaab8; }
+
+.profile-name .ranked-name.rank-bronze { font-weight: 650; }
+.profile-name .ranked-name.rank-silver { font-weight: 700; }
+.profile-name .ranked-name.rank-gold { font-weight: 800; }
+.profile-name .ranked-name.rank-platinum { font-weight: 900; }
+.ranked-avatar.rank-platinum .social-avatar { box-shadow: 0 0 0 4px #bceef8, 0 0 18px 3px #79dafa77, 0 0 35px #c3aaff33; }
+.rank-sparkles { position: absolute; inset: -12px; pointer-events: none; }
+.rank-sparkles i { position: absolute; width: 9px; height: 9px; background: #eafcff; clip-path: polygon(50% 0, 60% 38%, 100% 50%, 60% 62%, 50% 100%, 40% 62%, 0 50%, 40% 38%); filter: drop-shadow(0 0 5px #a5e9ff); animation: rank-twinkle 3.4s ease-in-out infinite; animation-play-state: paused; }
+.ranked-avatar[data-visible="true"] .rank-sparkles i { animation-play-state: running; }
+.rank-sparkles i:nth-child(1) { top: 10%; left: 15%; }
+.rank-sparkles i:nth-child(2) { top: 14%; right: 9%; animation-delay: -.8s; }
+.rank-sparkles i:nth-child(3) { bottom: 17%; right: 5%; animation-delay: -1.7s; }
+.rank-sparkles i:nth-child(4) { bottom: 6%; left: 26%; animation-delay: -2.5s; }
+@keyframes rank-twinkle { 0%, 100% { opacity: .25; transform: scale(.65); } 50% { opacity: 1; transform: scale(1.35); } }
+@media (prefers-reduced-motion: reduce) { .rank-sparkles i { animation: none; opacity: .65; } }

@@ -82,12 +82,13 @@ function PeriodChart({ period, bars }) {
   </section>;
 }
 
-function History({ items, visible }) {
+function History({ items, visible, compact = false }) {
+  const [expanded, setExpanded] = useState(false);
   return <>
     <div className="monthly-history-heading"><div><p className="monthly-eyebrow">HISTORIAL</p><h3>Historias vistas</h3></div></div>
     {!visible ? <p className="monthly-private">El historial de este perfil es privado.</p> :
       !items.length ? <p className="monthly-private">No hay películas vistas en este período.</p> :
-      <div className="monthly-history">{items.map((item) => {
+      <div className="monthly-history">{(compact && !expanded ? items.slice(0, 3) : items).map((item) => {
         const date = dayDate(item.date);
         return <article className="monthly-history-item" key={item.date + ":" + item.tmdbId}>
           <div className="monthly-date"><strong>{date.getUTCDate()}</strong><span>{weekdayNames[date.getUTCDay()].toUpperCase()}</span></div>
@@ -96,16 +97,16 @@ function History({ items, visible }) {
             <p>{new Intl.DateTimeFormat("es-MX", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }).format(date)}</p></div>
           <span className="monthly-seen">Vista</span>
         </article>;
-      })}</div>}
+      })}{compact && items.length > 3 && <button className="button glass" onClick={() => setExpanded(!expanded)}>{expanded ? "Ver menos" : "Ver todo el historial"}</button>}</div>}
   </>;
 }
 
-function RankedSummary({ data, period }) {
+function RankedSummary({ data, period, compact = false }) {
   const ranks = period === "month" ? monthlyRanks : annualRanks;
   const currentIndex = ranks.findIndex((rank) => rank.name === data.rank);
   const next = ranks[currentIndex + 1];
   const value = Number(data.total);
-  return <div className="monthly-overview">
+  return <div className={"monthly-overview" + (compact ? " visitor-overview" : "")}>
     <div className={"monthly-main" + (period === "year" ? " annual-main" : "")}>
       <div className="monthly-period"><span>RESUMEN {period === "month" ? "MENSUAL" : "ANUAL"}</span><strong>{periodLabel(period, data.start)}</strong></div>
       <div className="monthly-main-content">
@@ -118,9 +119,9 @@ function RankedSummary({ data, period }) {
         <p className="monthly-progress-copy">A <strong>{next.threshold - value} películas</strong> de alcanzar {next.name}</p>
         <div className="monthly-progress" role="progressbar" aria-label={"Progreso hacia " + next.name} aria-valuemin="0" aria-valuemax={next.threshold} aria-valuenow={value}><span style={{ width: (value / next.threshold * 100) + "%" }} /></div>
         <div className="monthly-progress-labels"><span>{value} vistas</span><span>{next.threshold} para {next.name}</span></div>
-      </> : <p className="monthly-progress-copy">Alcanzaste el rango más alto.</p>}
+      </> : <p className="monthly-progress-copy">{compact ? "Alcanzó el rango más alto." : "Alcanzaste el rango más alto."}</p>}
     </div>
-    <div className="monthly-ranks">
+    {!compact && <div className="monthly-ranks">
       <p className="monthly-eyebrow">TU RECORRIDO</p><h3>Rangos del {period === "month" ? "mes" : "año"}</h3>
       <p>El rango se renueva cada {period === "month" ? "mes" : "enero"}.</p>
       <div className="monthly-rank-list">{ranks.map((rank) => <div key={rank.name} className={"monthly-rank-row" + (rank.name === data.rank ? " current" : "")}>
@@ -128,22 +129,11 @@ function RankedSummary({ data, period }) {
         <span><strong>{rank.name}</strong><small>{rank.threshold} películas</small></span>
         {rank.name === data.rank && <span className="monthly-current">Actual</span>}
       </div>)}</div>
-    </div>
+    </div>}
   </div>;
 }
 
-function Badges({ badges }) {
-  return <>
-    <div className="monthly-history-heading annual-badges-heading"><div><p className="monthly-eyebrow">TU COLECCIÓN</p><h3>Insignias de otros años</h3><p>El rango alcanzado al terminar cada año.</p></div></div>
-    {!badges.length ? <p className="monthly-private">Aún no hay insignias de años anteriores.</p> :
-      <div className="annual-badges">{badges.map((badge) => <article className={"annual-badge badge-" + badge.rank.toLowerCase()} key={badge.year}>
-        <span className="annual-badge-year">{badge.year}</span><div className="annual-badge-emblem" aria-hidden="true">✦</div>
-        <strong>{badge.rank}</strong><span>{badge.views} películas vistas</span>
-      </article>)}</div>}
-  </>;
-}
-
-export default function MonthlyStatistics({ username }) {
+export default function MonthlyStatistics({ username, visitor = false, displayName = "" }) {
   const [period, setPeriod] = useState("month");
   const [date, setDate] = useState("");
   const resource = useResource((signal) => usersRequest("statistics", {
@@ -156,7 +146,7 @@ export default function MonthlyStatistics({ username }) {
     <div className="stats-period-switch" role="group" aria-label="Período de estadísticas">
       {Object.entries(labels).map(([key, label]) => <button key={key} className={period === key ? "active" : ""} aria-pressed={period === key} onClick={() => changePeriod(key)}>{label[0].toUpperCase() + label.slice(1)}</button>)}
     </div>
-    <div className="monthly-heading"><div><p className="monthly-eyebrow">ACTIVIDAD</p><h2 id="statistics-title">Historias para recordar.</h2><p>Un vistazo a las películas de cada período.</p></div></div>
+    <div className="monthly-heading"><div><p className="monthly-eyebrow">ACTIVIDAD</p><h2 id="statistics-title">{visitor ? "Estadísticas de " + (displayName || username) : "Historias para recordar."}</h2><p>{visitor ? "Películas vistas y rangos por período." : "Un vistazo a las películas de cada período."}</p></div></div>
     {resource.loading && <p role="status">Cargando estadísticas…</p>}
     {resource.error && <p role="alert">{resource.error} <button className="button glass" onClick={resource.retry}>Reintentar</button></p>}
     {data && <>
@@ -168,10 +158,10 @@ export default function MonthlyStatistics({ username }) {
       {period === "week" ? <div className="monthly-main weekly-summary">
         <div className="monthly-period"><span>RESUMEN SEMANAL</span><strong>{periodLabel(period, data.start)}</strong></div>
         <div className="weekly-total"><strong className="monthly-count">{data.total}</strong><span className="monthly-count-label">películas vistas esta semana</span></div>
-      </div> : <RankedSummary data={data} period={period} />}
-      {data.historyVisible && <PeriodChart period={period} bars={createBars(period, data.start, data.end, data.buckets)} />}
-      {period === "year" && <Badges badges={data.badges} />}
-      <History items={data.history || []} visible={data.historyVisible} />
+      </div> : <RankedSummary data={data} period={period} compact={visitor} />}
+      {!visitor && data.historyVisible && <PeriodChart period={period} bars={createBars(period, data.start, data.end, data.buckets)} />}
+
+      <History key={period + data.start} items={data.history || []} visible={data.historyVisible} compact={visitor} />
     </>}
   </section>;
 }

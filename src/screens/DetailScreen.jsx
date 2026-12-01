@@ -6,6 +6,7 @@ import { useRef, useState } from "react";
 import Icon from "../components/Icon";
 import { Status, Button, Grid, FavoriteButton } from "../components/ui";
 import {
+  imageUrl,
   backdrop,
   genres,
   rating,
@@ -33,6 +34,17 @@ export default function DetailScreen({
   const available = video && preview !== "unavailable";
   const sharedWatched = Boolean(item) && saved["ya-vi"].some((entry) => entry.sharedWatched && keyOf(entry) === keyOf(item));
   const inList = (list) => saved[list].some((m) => keyOf(m) === keyOf(item));
+  const region = item?.["watch/providers"]?.results?.MX;
+  const services = new Map();
+  for (const [category, label] of [["flatrate", "Suscripción"], ["rent", "Renta"]]) {
+    for (const provider of region?.[category] || []) {
+      const name = provider.provider_name;
+      const family = /paramount\s*\+|paramount plus/i.test(name) ? "paramount" : /netflix/i.test(name) ? "netflix" : /amazon prime video/i.test(name) ? "amazon-prime" : name.toLowerCase();
+      const current = services.get(family);
+      if (current) { if (!current.categories.includes(label)) current.categories.push(label); }
+      else services.set(family, { ...provider, categories: [label] });
+    }
+  }
   return (
     <Status resource={resource}>
       {item && (
@@ -110,6 +122,12 @@ export default function DetailScreen({
               <Icon name="check" />
               {inList("ya-vi") ? "Ya la vi" : "Marcar como vista"}
             </button>
+            {services.size === 0 && <p className="watch-unavailable">No disponible para ver en México</p>}
+            {services.size > 0 && <div className="watch-icons" aria-label="Disponibilidad en México, datos de JustWatch">
+              {[...services.values()].map(provider => <a key={provider.provider_id} href={region.link} target="_blank" rel="noreferrer" title={`${provider.provider_name} · ${provider.categories.join(" y ")} · Datos de JustWatch`} aria-label={`${provider.provider_name}: ${provider.categories.join(" y ")}. Consultar disponibilidad, datos de JustWatch`}>
+                {provider.logo_path ? <img src={imageUrl(provider.logo_path, "w92")} alt="" loading="lazy" /> : <span>{provider.provider_name}</span>}
+              </a>)}
+            </div>}
           </section>
           {type === "movie" && account.user && inList("ya-vi") && <div className="rewatch-action"><button className="button glass" disabled={rewatchBusy} onClick={rewatch}>Volví a verla</button>{rewatchMessage && <span role="status">{rewatchMessage}</span>}</div>}
           <MyRatingPanel
@@ -162,20 +180,6 @@ export default function DetailScreen({
                       .map((person) => person.name)
                       .join(" · ") || "Sin información"}
                   </p>
-                </div>
-                <div>
-                  <p className="eyebrow">DÓNDE VER EN MÉXICO</p>
-                  {item["watch/providers"]?.results?.MX?.link ? (
-                    <a
-                      href={item["watch/providers"].results.MX.link}
-                      target="_blank"
-                      rel="noreferrer"
-                    >
-                      Consultar disponibilidad ↗
-                    </a>
-                  ) : (
-                    <p>Sin disponibilidad informada.</p>
-                  )}
                 </div>
               </div>
             )}

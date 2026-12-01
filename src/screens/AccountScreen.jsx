@@ -1,3 +1,5 @@
+import RankedName from "../components/RankedName";
+import RankedAvatar from "../components/RankedAvatar";
 import { useState } from "react";
 import { useAccount } from "../application/AccountContext";
 import AccountHistory from "../components/AccountHistory";
@@ -59,10 +61,9 @@ export default function AccountScreen({ logout, planStore }) {
   ];
   return <section className="social-profile">
     <header className="profile-heading">
-      {profile?.avatar_url ? <img className="social-avatar large" style={{objectFit:"cover"}} alt="" src={profile.avatar_url} />
-        : <span className="social-avatar large" style={{"--avatar-color":"#6575aa"}}>{user.display_name[0]}</span>}
+      <RankedAvatar username={user.username} name={user.display_name} avatarUrl={profile?.avatar_url} />
       <div className="profile-info">
-        <div className="profile-name"><h1>{user.display_name}</h1><button className="button glass" disabled={loggingOut} onClick={endSession}>Cerrar sesión</button></div>
+        <div className="profile-name"><RankedName username={user.username} name={user.display_name} /><button className="button glass" disabled={loggingOut} onClick={endSession}>Cerrar sesión</button></div>
         {logoutError && <p role="alert">{logoutError}</p>}
         <div className="profile-stats">{stats.map(([label,value]) => label === "Seguidores" || label === "Siguiendo" ? <a key={label} href={"#/personas/" + user.username + (label === "Seguidores" ? "/seguidores" : "/seguidos")}><strong>{value ?? "—"}</strong><span>{label}</span></a> : <div key={label}><strong>{value ?? "—"}</strong><span>{label}</span></div>)}</div>
         <p>@{user.username}</p>{profile?.bio && <p>{profile.bio}</p>}
