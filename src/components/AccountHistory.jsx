@@ -59,10 +59,11 @@ function HistoryTitle({ entry, own, entries }) {
   const summary = season ? seasonRatingSummary(entries, item.seriesId, item.season) : null;
   const link = "#/" + (item.media_type === "movie" ? "pelicula/" : "serie/") + (episode || season ? item.seriesId : item.id)
     + (own && entry.score !== null ? "?critica=" + entry.id : "");
-  return <article className="card account-title">
+  return <article className={"card account-title" + (entry.sharedWith?.length ? " shared-viewing" : "")}>
     <a href={link}><img loading="lazy" alt="" src={imageUrl(item.backdrop_path || item.poster_path)} />
       <div className="card-band">
         <h3>{item.title}</h3>
+        {entry.sharedWith?.length > 0 && <p className="shared-with">Vista con {entry.sharedWith.map(person => person.displayName).join(", ")}</p>}
         {episode && <p>Temporada {item.season} · Episodio {item.episode}</p>}
         {entry.score !== null && <p className="warm">{season ? "Valoración general" : own ? "Tu calificación" : "Calificación"} · {entry.score}/5</p>}
         {summary?.source === "episodes" && <p>Promedio de temporada · {summary.score.toFixed(2)}/5</p>}

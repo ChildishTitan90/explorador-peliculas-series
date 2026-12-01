@@ -4,12 +4,19 @@ import { useResource } from "../application/useResource";
 import { usersRequest } from "../services/usersApi";
 import { Status } from "../components/ui";
 import AccountHistory from "../components/AccountHistory";
+import MonthlyStatistics from "../components/MonthlyStatistics";
+import TogetherCandidates from "../components/TogetherCandidates";
+import { imageUrl } from "../services/interfaceApi";
+
+import { keyOf } from "../presentation/moviePresentation";
 import "../social/social.css";
 
-export default function ProfileScreen({ username }) {
+export default function ProfileScreen({ username, planStore }) {
   const account = useAccount();
   const resource = useResource(signal => usersRequest("profile", { params: { username }, signal }), [username, account.user?.id]);
+  const [section, setSection] = useState("history");
   const [saving, setSaving] = useState(false);
+  function toggleWatchlist(item, saved) { account.setList("quiero-ver", item, !saved); }
   const [error, setError] = useState("");
   const profile = resource.data;
   async function follow() {
@@ -49,6 +56,25 @@ export default function ProfileScreen({ username }) {
             {error && <p role="alert">{error}</p>}
           </div>
         </header>
+        <div className="chips profile-tabs" role="group" aria-label="Secciones del perfil">
+          <button className={"chip" + (section === "history" ? " active" : "")} aria-pressed={section === "history"} onClick={() => setSection("history")}>Historial</button>
+          <button className={"chip" + (section === "statistics" ? " active" : "")} aria-pressed={section === "statistics"} onClick={() => setSection("statistics")}>Estadísticas</button>
+          <button className={"chip" + (section === "watchlist" ? " active" : "")} aria-pressed={section === "watchlist"} onClick={() => setSection("watchlist")}>Quiero ver</button>
+          {!profile.isOwner && account.user && <button className={"chip plans-chip" + (section === "together" ? " active" : "")} aria-pressed={section === "together"} onClick={() => setSection("together")}>Qué ver juntos</button>}
+        </div>
+        {section === "watchlist" ? <>
+          <h2>Quiero ver</h2>
+
+          {!profile.watchlist?.length && <p className="empty">Todavía no hay títulos en Quiero ver.</p>}
+          <div className="movie-grid">{(profile.watchlist || []).map(item => {
+            const saved = account.saved["quiero-ver"].some(entry => keyOf(entry) === keyOf(item));
+            return <article className="card together-title" key={keyOf(item)}>
+              <a href={"#/" + (item.media_type === "tv" ? "serie/" : "pelicula/") + item.id}><img src={imageUrl(item.backdrop_path || item.poster_path)} alt="" />
+                <div className="card-band"><h3>{item.title}</h3><p>{item.media_type === "tv" ? "Serie" : "Película"}</p></div></a>
+              {account.user && !profile.isOwner && <button className="friend-add" aria-pressed={saved} onClick={() => toggleWatchlist(item, saved)}>{saved ? "✓ En mi lista" : "+ Quiero ver"}</button>}
+            </article>;
+          })}</div>
+        </> : section === "together" ? <TogetherCandidates username={username} user={account.user} planStore={planStore} /> : section === "statistics" ? <MonthlyStatistics key={username} username={username} /> : <>
         <h2>Historial de títulos vistos</h2>
         {!profile.publicHistory && !profile.isOwner ? <p className="empty">Esta persona mantiene su historial privado.</p> : <>
           {!profile.publicHistory && <p>Tu historial es privado. Solo tú puedes verlo.</p>}
@@ -56,6 +82,7 @@ export default function ProfileScreen({ username }) {
           <AccountHistory entries={profile.entries || []} own={profile.isOwner} />
         </>}
       </>}
+        </>}
     </Status>
   </section>;
 }

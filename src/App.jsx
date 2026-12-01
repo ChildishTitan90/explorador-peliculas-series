@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useAuth } from "./application/useAuth";
 import AccessScreen from "./screens/AccessScreen";
 import { AccountContext } from "./application/AccountContext";
@@ -11,7 +11,7 @@ import Icon from "./components/Icon";
 import { Brand } from "./components/ui";
 import { NAV } from "./presentation/moviePresentation";
 import { Home, Catalog, Detail, Modal } from "./application/controllers";
-import { useSharedPlans } from "./application/useSharedPlans";
+import { useRealPlans, pendingPlan } from "./application/useRealPlans";
 import { useAppController } from "./application/useAppController";
 import CollectionScreen from "./screens/CollectionScreen";
 import "./App.css";
@@ -23,7 +23,17 @@ export default function App() {
     setWelcome(true);
   }
   const account = useAccountData(auth.user);
-  const planStore = useSharedPlans();
+  const planStore = useRealPlans(auth.user);
+  const refreshAccount = account.refresh;
+  const planNotification = auth.user && planStore.plans.some(plan => pendingPlan(plan, auth.user.id));
+  const completedPlans = planStore.plans.filter(plan => plan.state === "complete").map(plan => plan.id).sort().join(",");
+  const previousCompleted = useRef({ userId: null, plans: null });
+  useEffect(() => {
+    if (planStore.loading || planStore.error) return;
+    const previous = previousCompleted.current;
+    previousCompleted.current = { userId: auth.user?.id, plans: completedPlans };
+    if (auth.user?.id && previous.userId === auth.user.id && previous.plans !== completedPlans) refreshAccount();
+  }, [auth.user?.id, completedPlans, planStore.loading, planStore.error, refreshAccount]);
   const {
     route,
     saved,
@@ -35,7 +45,7 @@ export default function App() {
     query,
     detail,
     active,
-  } = useAppController(planStore.plans, auth, account);
+  } = useAppController([], auth, account);
   const accessPage = ["acceso", "registro"].includes(page);
   return (
     <AccountContext.Provider value={account}>
@@ -78,15 +88,16 @@ export default function App() {
           <a
             className="profile-entry"
             href={auth.user ? "#/cuenta" : "#/acceso"}
-            aria-label={auth.user ? "Ver mi cuenta" : "Iniciar sesión"}
+            aria-label={auth.user ? (planNotification ? "Ver mi cuenta, tienes planes pendientes" : "Ver mi cuenta") : "Iniciar sesión"}
           >
             {auth.user ? auth.user.display_name[0] : <Icon name="user" />}
+            {planNotification && <span className="plan-notification-dot" aria-hidden="true" />}
           </a>
         </div>
       </header>
       <main id="contenido" tabIndex="-1">
-        {page === "actividad" ? <CommunityScreen /> : page === "cuenta" ? <AccountScreen key={auth.user?.id} logout={auth.logout} /> : accessPage ? <AccessScreen key={page} auth={auth} register={page === "registro"} onLogin={showWelcome} /> : page === "perfil" ? (
-          <ProfileScreen key={route.id + ":" + auth.user?.id} username={route.id} />
+        {page === "actividad" ? <CommunityScreen /> : page === "cuenta" ? <AccountScreen key={auth.user?.id} logout={auth.logout} planStore={planStore} /> : accessPage ? <AccessScreen key={page} auth={auth} register={page === "registro"} onLogin={showWelcome} /> : page === "perfil" ? (
+          <ProfileScreen key={route.id + ":" + auth.user?.id} username={route.id} planStore={planStore} />
         ) : page === "personas" ? (
           <PeopleScreen key={route.id + ":" + route.section} username={route.id} section={route.section} />
         ) : !page ? (
@@ -126,6 +137,7 @@ export default function App() {
           </form>
         </dialog>
       )}
+      {account.notice && <p className="save-notice" role="alert">No se pudo guardar. {account.notice}</p>}
       {account.error && <p className="storage-warning" role="alert">{account.error} <button onClick={() => location.reload()}>Volver a cargar</button></p>}
       {storageError && (
         <p className="storage-warning" role="status">
