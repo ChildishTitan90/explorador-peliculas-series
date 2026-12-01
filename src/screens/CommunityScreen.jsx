@@ -36,6 +36,31 @@ function PublicReview({ entry }) {
   </article>;
 }
 
+function CommunitySkeleton() {
+  return <div className="activity-loading" role="status" aria-busy="true">
+    <span className="activity-loading-label">Cargando actividad de la comunidad…</span>
+    <div className="social-grid activity-skeleton-grid" aria-hidden="true">
+      {[0, 1, 2, 3, 4, 5].map(card => (
+        <div className="activity-card" key={card}>
+          <div className="activity-photo activity-skeleton-shape activity-skeleton-image" />
+          <div className="activity-card-content">
+            <div className="activity-byline">
+              <span className="activity-skeleton-shape activity-skeleton-author" />
+              <span className="activity-skeleton-shape activity-skeleton-score" />
+            </div>
+            <span className="activity-skeleton-shape activity-skeleton-title" />
+            <div className="activity-skeleton-review">
+              <span className="activity-skeleton-shape activity-skeleton-line" />
+              <span className="activity-skeleton-shape activity-skeleton-line is-short" />
+            </div>
+            <span className="activity-skeleton-shape activity-skeleton-date" />
+          </div>
+        </div>
+      ))}
+    </div>
+  </div>;
+}
+
 export default function CommunityScreen() {
   const [cursors, setCursors] = useState([null]);
   const cursor = cursors.at(-1);
@@ -43,15 +68,17 @@ export default function CommunityScreen() {
   return <section className="social-activity">
     <UserSearch />
     <div className="activity-heading"><h1>Actividad de la comunidad</h1>
-      <button className="button glass" onClick={resource.retry}>Actualizar</button></div>
+      <button className="button glass" disabled={resource.loading} onClick={resource.retry}>Actualizar</button></div>
     <p>Calificaciones y críticas de personas con historial público.</p>
-    <Status resource={resource}>
-      <div className="social-grid">{resource.data?.entries.map(entry => <PublicReview key={entry.id + entry.review + entry.score} entry={entry} />)}</div>
-      {!resource.data?.entries.length && <p>Todavía no hay calificaciones públicas en esta página.</p>}
-      <div className="actions">
-        {cursors.length > 1 && <button className="button glass" onClick={() => setCursors(old => old.slice(0, -1))}>Anterior</button>}
-        {resource.data?.nextCursor && <button className="button glass" onClick={() => setCursors(old => [...old, resource.data.nextCursor])}>Siguiente</button>}
-      </div>
-    </Status>
+    {resource.loading ? <CommunitySkeleton /> : (
+      <Status resource={resource}>
+        <div className="social-grid">{resource.data?.entries.map(entry => <PublicReview key={entry.id + entry.review + entry.score} entry={entry} />)}</div>
+        {!resource.data?.entries.length && <p>Todavía no hay calificaciones públicas en esta página.</p>}
+        <div className="actions">
+          {cursors.length > 1 && <button className="button glass" onClick={() => setCursors(old => old.slice(0, -1))}>Anterior</button>}
+          {resource.data?.nextCursor && <button className="button glass" onClick={() => setCursors(old => [...old, resource.data.nextCursor])}>Siguiente</button>}
+        </div>
+      </Status>
+    )}
   </section>;
 }

@@ -4,6 +4,8 @@ import auth from "./auth.js";
 import account from "./account.js";
 import activity from "./activity.js";
 import users from "./users.js";
+import plans from "./plans.js";
+import recommendations from "./recommendations.js";
 
 const app = express();
 
@@ -15,8 +17,10 @@ app.enable("strict routing");
 app.all("/api/health", health);
 app.all("/api/activity", activity);
 app.all("/api/users/:action", users);
+app.all("/api/plans/:action", plans);
 app.all("/api/auth/:action", auth);
 app.all("/api/account/:action", account);
+app.all("/api/recommendations", recommendations);
 
 app.use((request, response) => {
   response.status(404).json({ error: "Ruta no encontrada." });

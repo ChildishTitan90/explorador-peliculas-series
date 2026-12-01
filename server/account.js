@@ -8,14 +8,18 @@ export async function accountEntries(client, userId) {
   const { rows } = await client.query(
     `SELECT e.id,e.favorite,e.watchlist,e.watched_at,e.score,e.review,e.spoiler,
        e.first_rated_at,t.kind,t.tmdb_id,t.title,t.poster_path,t.backdrop_path,
-       t.series_tmdb_id,t.season_number,t.episode_number,t.presentation
+       t.series_tmdb_id,t.season_number,t.episode_number,t.presentation,
+       coalesce((SELECT jsonb_agg(jsonb_build_object('username',friend.username,'displayName',friend.display_name) ORDER BY p.updated_at DESC)
+         FROM cinepollis.shared_plans p
+         JOIN cinepollis.users friend ON friend.id=CASE WHEN p.sender=e.user_id THEN p.recipient ELSE p.sender END
+         WHERE p.title_id=e.title_id AND e.user_id IN(p.sender,p.recipient) AND p.state='complete'), '[]'::jsonb) AS shared_with
      FROM cinepollis.entries e JOIN cinepollis.titles t ON t.id=e.title_id
      WHERE e.user_id=$1 ORDER BY e.updated_at DESC,e.id`, [userId],
   );
   return rows.map((row) => ({
     id: row.id, favorite: row.favorite, watchlist: row.watchlist,
     watchedAt: row.watched_at, score: row.score === null ? null : Number(row.score),
-    review: row.review, spoiler: row.spoiler, date: row.first_rated_at,
+    review: row.review, spoiler: row.spoiler, date: row.first_rated_at, sharedWith: row.shared_with,
     item: { ...row.presentation, id: Number(row.tmdb_id), media_type: row.kind,
       title: row.title, poster_path: row.poster_path, backdrop_path: row.backdrop_path,
       seriesId: row.series_tmdb_id === null ? null : Number(row.series_tmdb_id),
@@ -38,6 +42,29 @@ async function storeTitle(client, title) {
 }
 
 async function markUnwatched(client, userId, titleId, kind) {
+  const plans = await client.query(
+    `SELECT id,state FROM cinepollis.shared_plans
+     WHERE title_id=$1 AND state IN ('agreed','complete')
+       AND ((sender=$2 AND sender_seen IS NOT NULL) OR (recipient=$2 AND recipient_seen IS NOT NULL))
+     ORDER BY id FOR UPDATE`,
+    [titleId, userId],
+  );
+  if (plans.rows.some(plan => plan.state === "complete")) {
+    fail(409, "Este título forma parte de un plan compartido completado.");
+  }
+  for (const plan of plans.rows) {
+    if (kind === "movie") {
+      await client.query("SELECT cinepollis.undo_movie_today($1,$2,$3)", [userId,titleId,plan.id]);
+    } else {
+      await client.query(
+        `UPDATE cinepollis.shared_plans SET
+         sender_seen=CASE WHEN sender=$2 THEN NULL ELSE sender_seen END,
+         recipient_seen=CASE WHEN recipient=$2 THEN NULL ELSE recipient_seen END,
+         updated_at=now() WHERE id=$1`,
+        [plan.id,userId],
+      );
+    }
+  }
   if (kind === "movie") {
     const rated = await client.query(
       "SELECT score FROM cinepollis.entries WHERE user_id=$1 AND title_id=$2", [userId, titleId],
@@ -125,7 +152,7 @@ export default async function account(request, response) {
     const user = await currentUser(request);
     if (!user) fail(401, "Inicia sesión para guardar tus historias.");
     const reading = request.method === "GET" && action === "entries";
-    const writing = request.method === "POST" && ["list", "rating", "privacy"].includes(action);
+    const writing = request.method === "POST" && ["list", "rating", "privacy", "rewatch"].includes(action);
     if (!reading && !writing) fail(405, "Método o ruta no admitidos.");
     if (writing && !originAllowed(request)) fail(403, "Origen de solicitud no permitido.");
     const body = writing ? await readBody(request) : null;
@@ -146,7 +173,14 @@ export default async function account(request, response) {
       } else {
         const titleId = await storeTitle(client, title);
         if (action === "list") await changeList(client, user.id, title, titleId, body);
-        else await changeRating(client, user.id, title, titleId, body);
+        else if (action === "rewatch") {
+          if (title.kind !== "movie") fail(400, "Solo puedes registrar nuevas vistas de películas.");
+          await client.query("SELECT pg_advisory_xact_lock(hashtextextended($1::text||':'||$2::text,0))", [user.id, titleId]);
+          const { rows: [existing] } = await client.query("SELECT EXISTS(SELECT 1 FROM cinepollis.entries WHERE user_id=$1 AND title_id=$2 AND watched_at IS NOT NULL) AS watched, EXISTS(SELECT 1 FROM cinepollis.movie_views WHERE user_id=$1 AND title_id=$2 AND day=cinepollis.today_mx()) AS today", [user.id, titleId]);
+          if (!existing.watched) fail(409, "Marca primero la película como vista.");
+          if (existing.today) fail(409, "Ya registraste esta película hoy.");
+          await client.query("SELECT cinepollis.record_movie($1,$2)", [user.id, titleId]);
+        } else await changeRating(client, user.id, title, titleId, body);
       }
       await client.query(
         "UPDATE cinepollis.login_sessions SET last_seen_at=clock_timestamp() WHERE token_hash=$1",

@@ -27,12 +27,15 @@ async function profile(client, name, viewer) {
     publicHistory: row.public_history, isOwner, isFollowing: row.is_following,
     followers: Number(row.followers), following: Number(row.following),
   };
+  const allEntries = await accountEntries(client, row.id);
+  result.watchlist = allEntries.filter(entry => entry.watchlist && ["movie", "tv"].includes(entry.item.media_type))
+    .map(entry => entry.item);
   if (row.public_history || isOwner) {
     result.stats = { movies_watched: Number(row.movies_watched), episodes_watched: Number(row.episodes_watched), average_score: row.average_score };
     // Las listas personales de favoritos y pendientes no se publican.
-    result.entries = (await accountEntries(client, row.id))
+    result.entries = allEntries
       .filter(entry => entry.watchedAt || entry.score !== null)
-      .map(({ id, watchedAt, score, review, spoiler, date, item }) => ({ id, watchedAt, score, review, spoiler, date, item }));
+      .map(({ id, watchedAt, score, review, spoiler, date, item, sharedWith }) => ({ id, watchedAt, score, review, spoiler, date, item, sharedWith }));
     Object.assign(result, ratingSummaries(result.entries));
   }
   return result;
@@ -66,6 +69,52 @@ async function connections(client, name, action, offsetValue) {
   return { user: owner, users: rows.slice(0, 20), nextOffset: rows.length > 20 ? offset + 20 : null };
 }
 
+async function statistics(client, name, viewer, params) {
+  const period = params.get("period") || "month";
+  if (!["week", "month", "year"].includes(period)) fail(400, "El período no es válido.");
+  const date = params.get("date");
+  if (date) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || date.startsWith("0000-")) fail(400, "La fecha no es válida.");
+    const parsed = new Date(date + "T00:00:00Z");
+    if (!Number.isFinite(parsed.getTime()) || parsed.toISOString().slice(0, 10) !== date) fail(400, "La fecha no es válida.");
+  }
+  const { rows: [owner] } = await client.query(
+    `SELECT u.id,u.public_history FROM cinepollis.users u WHERE u.username=$1 AND ${registered}`, [name],
+  );
+  if (!owner) fail(404, "No encontramos esa cuenta.");
+  const { rows: [bounds] } = await client.query(
+    `SELECT to_char(date_trunc($1,coalesce($2::date,cinepollis.today_mx())::timestamp),'YYYY-MM-DD') AS start,
+      to_char((date_trunc($1,coalesce($2::date,cinepollis.today_mx())::timestamp)
+        + CASE $1 WHEN 'week' THEN interval '1 week' WHEN 'month' THEN interval '1 month' ELSE interval '1 year' END),'YYYY-MM-DD') AS end,
+      to_char(cinepollis.today_mx(),'YYYY-MM-DD') AS today`, [period, date || null],
+  );
+  const { rows: [summary] } = await client.query(
+    `SELECT count(*)::int AS total, cinepollis.viewing_rank($2,count(*)) AS rank
+     FROM cinepollis.movie_views WHERE user_id=$1 AND day >= $3::date AND day < $4::date`,
+    [owner.id, period, bounds.start, bounds.end],
+  );
+  const { rows: badges } = await client.query(
+    `SELECT extract(year FROM starts_on)::int AS year,rank,views::int AS views
+     FROM cinepollis.annual_badges WHERE user_id=$1 ORDER BY starts_on DESC`, [owner.id],
+  );
+  const historyVisible = owner.public_history || owner.id === viewer?.id;
+  let buckets = [];
+  let history = [];
+  if (historyVisible) {
+    const result = await client.query(
+      `SELECT to_char(v.day,'YYYY-MM-DD') AS date,t.title,t.tmdb_id AS "tmdbId",
+         t.poster_path AS "posterPath",t.backdrop_path AS "backdropPath"
+       FROM cinepollis.movie_views v JOIN cinepollis.titles t ON t.id=v.title_id
+       WHERE v.user_id=$1 AND v.day >= $2::date AND v.day < $3::date
+       ORDER BY v.day DESC,t.title,t.id`, [owner.id, bounds.start, bounds.end],
+    );
+    history = result.rows;
+    const counts = new Map();
+    for (const item of history) counts.set(item.date, (counts.get(item.date) || 0) + 1);
+    buckets = Array.from(counts, ([day, count]) => ({ date: day, count }));
+  }
+  return { period, ...bounds, ...summary, badges, historyVisible, buckets, history };
+}
 export default async function users(request, response) {
   response.setHeader("Cache-Control", "no-store");
   response.setHeader("Content-Type", "application/json; charset=utf-8");
@@ -74,7 +123,7 @@ export default async function users(request, response) {
   let client;
   try {
     const writing = request.method === "POST" && action === "follow";
-    const reading = request.method === "GET" && ["search", "profile", "followers", "following"].includes(action);
+    const reading = request.method === "GET" && ["search", "profile", "followers", "following", "statistics"].includes(action);
     if (!writing && !reading) fail(405, "Método o ruta no admitidos.");
     if (writing && !originAllowed(request)) fail(403, "Origen de solicitud no permitido.");
     const viewer = await currentUser(request);
@@ -105,6 +154,7 @@ export default async function users(request, response) {
       result = await profile(client, name, viewer);
     } else if (action === "search") result = await search(client, url.searchParams.get("q"));
     else if (action === "profile") result = await profile(client, name, viewer);
+    else if (action === "statistics") result = await statistics(client, name, viewer, url.searchParams);
     else result = await connections(client, name, action, url.searchParams.get("offset"));
     await client.query("COMMIT");
     response.end(JSON.stringify(result));
