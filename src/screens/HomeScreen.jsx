@@ -1,6 +1,7 @@
 import { useEffect, useState, useRef } from "react";
 import Icon from "../components/Icon";
-import { Status, Heading, Grid, Button } from "../components/ui";
+import HomeRecommendations, { RecommendationRow } from "../components/HomeRecommendations";
+import { Status, Heading, Button } from "../components/ui";
 import {
   backdrop,
   imageUrl,
@@ -161,17 +162,14 @@ export default function HomeScreen({ resource, saved, toggle }) {
                 </div>
               </div>
             </section>
-            <section className="home-recommendations">
-              <div className="section-heading">
-                <h2>Historias para tu próxima noche</h2>
-                <a href="#/explorar">Ver todo →</a>
-              </div>
-              <Grid
-                items={resource.data.catalog}
-                {...{ saved, toggle }}
+            <div className="home-recommendations">
+              <RecommendationRow
+                row={{ id: "tonight", title: "Historias para tu próxima noche", items: resource.data.catalog || [] }}
+                saved={saved} toggle={toggle}
               />
               <div className="catalog-end"><a className="button glass" href="#/explorar">Ver todo el catálogo →</a></div>
-            </section>
+            </div>
+            <HomeRecommendations saved={saved} toggle={toggle} />
           </>
         )}
       </Status>

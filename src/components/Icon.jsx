@@ -22,6 +22,7 @@ const paths = {
   share: <path d="M12 16V3m-5 5 5-5 5 5M5 13v7h14v-7" />,
   left: <path d="m14 5-7 7 7 7" />,
   right: <path d="m9 5 7 7-7 7" />,
+  refresh: <path d="M20 7v5h-5M4 17v-5h5M6.1 6a8 8 0 0 1 13.7 3M4.2 15a8 8 0 0 0 13.7 3" />,
   close: <path d="m6 6 12 12M18 6 6 18" />,
   home: <path d="m3 10 9-7 9 7v11h-6v-7H9v7H3Z" />,
   explore: (
