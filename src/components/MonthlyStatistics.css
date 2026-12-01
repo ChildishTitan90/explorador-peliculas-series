@@ -106,3 +106,5 @@
   .stats-navigation strong { min-width: 0; flex: 1; font-size: 13px; }
   .stats-navigation .button { padding: 10px; font-size: 12px; }
 }
+
+.visitor-overview { grid-template-columns: 1fr; }
