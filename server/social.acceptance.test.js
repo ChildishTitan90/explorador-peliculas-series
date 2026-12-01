@@ -295,6 +295,10 @@ test("cuentas y funciones sociales con PostgreSQL real", { skip: !process.env.TE
       assert.equal(oldYear.data.total, 60);
       assert.equal(oldYear.data.rank, "Bronce");
       assert.ok(oldYear.data.badges.some(badge => badge.year === 2020 && badge.rank === "Bronce" && badge.views === 60));
+      const nextYear = await request(query + "&period=year&date=2021-01-01", { cookie: cookieB });
+      assert.equal(nextYear.data.total, 0);
+      assert.equal(nextYear.data.rank, null);
+      assert.ok(nextYear.data.badges.some(badge => badge.year === 2020 && badge.rank === "Bronce"));
       const publicSummary = await request(query + "&period=year&date=2020-12-31", { cookie: cookieA });
       assert.equal(publicSummary.data.total, 60);
       assert.equal(publicSummary.data.rank, "Bronce");
