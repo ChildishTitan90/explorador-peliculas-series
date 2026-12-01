@@ -1,3 +1,4 @@
+import { useAccount } from "../application/AccountContext";
 import MyRatingPanel from "./MyRatingPanel";
 import TrailerPreview from "../components/TrailerPreview";
 import { chooseTrailer } from "../services/interfaceApi";
@@ -21,6 +22,10 @@ export default function DetailScreen({
   renderSeasons,
   reviewId,
 }) {
+  const account = useAccount();
+  const [rewatchMessage, setRewatchMessage] = useState("");
+  const [rewatchBusy, setRewatchBusy] = useState(false);
+  async function rewatch() { setRewatchBusy(true); setRewatchMessage(""); try { await account.rewatch(item); setRewatchMessage("Vista registrada hoy."); } catch (error) { setRewatchMessage(error.message || "No se pudo registrar la vista."); } finally { setRewatchBusy(false); } }
   const [section, setSection] = useState("info");
   const [preview, setPreview] = useState(() => window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "paused" : "active");
   const position = useRef(0);
@@ -79,12 +84,13 @@ export default function DetailScreen({
                 Ver tráiler
               </Button>}
               <Button
+                className={inList("quiero-ver") ? "watchlist-selected" : ""}
                 icon={inList("quiero-ver") ? "check" : "plus"}
                 disabled={sharedWatched}
                 onClick={() => toggle("quiero-ver", item)}
                 aria-pressed={inList("quiero-ver")}
               >
-                Quiero ver
+                {inList("quiero-ver") ? "En mi lista" : "Quiero ver"}
               </Button>
               <FavoriteButton liked={inList("favoritos")} item={item} toggle={toggle} />
               <button
@@ -105,6 +111,7 @@ export default function DetailScreen({
               {inList("ya-vi") ? "Ya la vi" : "Marcar como vista"}
             </button>
           </section>
+          {type === "movie" && account.user && inList("ya-vi") && <div className="rewatch-action"><button className="button glass" disabled={rewatchBusy} onClick={rewatch}>Volví a verla</button>{rewatchMessage && <span role="status">{rewatchMessage}</span>}</div>}
           <MyRatingPanel
             key={`${type}:${item.id}:${reviewId || ""}`}
             reviewId={reviewId}
