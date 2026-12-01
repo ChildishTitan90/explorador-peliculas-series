@@ -5,19 +5,29 @@ import { plansRequest } from "../services/plansApi";
 function Roulette({ plan, onClose, onVote, busy, error }) {
   const dialog = useRef(null);
   const stage = useRef(null);
-  const [reel, setReel] = useState([plan.title]);
+  const [reel, setReel] = useState([]);
+  const [loadError, setLoadError] = useState("");
+  const [attempt, setAttempt] = useState(0);
+  const [started, setStarted] = useState(false);
   const [revealed, setRevealed] = useState(false);
   const [skip, setSkip] = useState(false);
   const friend = plan.friend;
   useEffect(() => {
     const controller = new AbortController();
+
     plansRequest("candidates", { params: { username: friend.username, kind: plan.kind }, signal: controller.signal })
-      .then(result => {
-        const others = result.titles.filter(item => item.id !== plan.title.id);
-        setReel([...others, plan.title]);
-      }).catch(() => {});
+      .then(async result => {
+        const items = [...result.titles.filter(item => item.id !== plan.title.id), plan.title];
+        await Promise.all(items.map(item => new Promise(resolve => {
+          const img = new Image();
+          const finish = () => resolve();
+          img.onload = finish; img.onerror = finish;
+          img.src = imageUrl(item.poster_path || item.backdrop_path, "w500");
+        })));
+        if (!controller.signal.aborted) setReel(items);
+      }).catch(error => { if (error.name !== "AbortError") setLoadError("No pudimos cargar los títulos."); });
     return () => controller.abort();
-  }, [friend.username, plan.kind, plan.title]);
+  }, [friend.username, plan.kind, plan.title, attempt]);
   useEffect(() => {
     const modal = dialog.current;
     if (!modal.open) modal.showModal();
@@ -25,12 +35,13 @@ function Roulette({ plan, onClose, onVote, busy, error }) {
   }, []);
   useEffect(() => {
 
+    if (!reel.length) return;
     const cards = [...stage.current.children];
     const start = performance.now();
     const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     let frame;
     function paint(now) {
-      const progress = reduced || skip ? 1 : Math.min(1, (now - start) / 1900);
+      const progress = reduced || skip ? 1 : Math.min(1, Math.max(0, now - start - 1200) / (1900 * 4 / 3));
       const turns = 1.65 * (1 - progress) ** 2;
       cards.forEach((card, index) => {
         const angle = 2 * Math.PI * ((index - (cards.length - 1)) / cards.length + turns);
@@ -40,6 +51,7 @@ function Roulette({ plan, onClose, onVote, busy, error }) {
         card.style.zIndex = String(Math.round(depth * 100));
         card.style.opacity = String(.38 + depth * .62);
       });
+      setStarted(true);
       if (progress < 1) frame = requestAnimationFrame(paint);
       else setRevealed(true);
     }
@@ -50,16 +62,17 @@ function Roulette({ plan, onClose, onVote, busy, error }) {
   return <dialog className="roulette-dialog" ref={dialog} aria-label="Ruleta de planes juntos" onCancel={(event) => { event.preventDefault(); onClose(); }}>
     <button className="roulette-close" aria-label="Cerrar ruleta" onClick={onClose}>×</button>
     <h2>{revealed ? "Su elección" : "Eligiendo qué ver juntos"}</h2>
-    <div className="roulette-stage" ref={stage} aria-hidden="true">{reel.map(item =>
+    {!reel.length && (loadError ? <p role="alert">{loadError} <button className="button glass" onClick={() => { setLoadError(""); setAttempt(value => value + 1); }}>Reintentar</button></p> : <p role="status">Preparando la ruleta…</p>)}
+    <div className="roulette-stage" ref={stage} aria-hidden="true" style={{ visibility: started ? "visible" : "hidden" }}>{reel.map(item =>
       <div className="roulette-poster" key={item.media_type + ":" + item.id}>
-        <img className={revealed && item.id === plan.title.id ? "winner" : ""} src={imageUrl(item.poster_path || item.backdrop_path, "w500")} alt="" />
+        <img className={revealed && item.id === plan.title.id ? "winner" : ""} src={imageUrl(item.poster_path || item.backdrop_path, "w500")} onError={event => { event.currentTarget.onerror = null; event.currentTarget.src = "/images/placeholder.svg"; }} alt="" />
       </div>)}</div>
     <div className="roulette-result" aria-live="polite">{revealed && plan.title.title}</div>
     {error && <p role="alert">{error}</p>}
     {revealed ? <div className="roulette-votes">
       <button className="button roulette-accept" disabled={busy} onClick={() => onVote(true)}>Aceptar</button>
       <button className="button glass" disabled={busy} onClick={() => onVote(false)}>Elegir otra</button>
-    </div> : <button className="button glass" onClick={() => setSkip(true)}>Saltar animación</button>}
+    </div> : reel.length > 0 && <button className="button glass" onClick={() => setSkip(true)}>Saltar animación</button>}
   </dialog>;
 }
 
@@ -89,7 +102,7 @@ function PlanCard({ plan, user, act, refreshAccount, open, openRoulette, closeRo
         <button className="button glass" disabled={busy} onClick={() => action("respond", { accept: false })}>Rechazar</button></div>}</>}
     {open && <Roulette key={plan.titleId} plan={{...plan, friend}} busy={busy} error={error} onClose={closeRoulette}
       onVote={accept => action("vote", { accept, titleId: plan.titleId })} />}
-    {plan.title && ["vote", "agreed", "complete"].includes(plan.state) && <div className="plan-choice">
+    {plan.title && ["vote", "agreed", "complete"].includes(plan.state) && (!needsVote || !open) && <div className="plan-choice">
       <img src={imageUrl(plan.title.poster_path || plan.title.backdrop_path, "w185")} alt="" />
       <div><a href={"#/" + (plan.kind === "tv" ? "serie/" : "pelicula/") + plan.title.id}>{plan.title.title} ↗</a>
         {plan.state === "vote" && <p>{voted ? "Aceptaste. Esperando a " + friend.displayName + "." : "¿Quieren ver este título?"}</p>}
