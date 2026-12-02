@@ -79,10 +79,16 @@ test("Express no permite registrar el correo reservado del administrador", async
   });
 });
 
-test("Express no permite crear backups sin sesión y limita el método", async () => {
-  const method = await fetch(baseUrl + "/api/admin/backups");
+test("Express protege el historial y la creación de backups y limita métodos", async () => {
+  const history = await fetch(baseUrl + "/api/admin/backups", {
+    headers: { Origin: origin },
+  });
+  assert.equal(history.status, 401);
+  assert.deepEqual(await history.json(), { error: "Inicia sesión para revisar el historial de backups." });
+
+  const method = await fetch(baseUrl + "/api/admin/backups", { method: "DELETE" });
   assert.equal(method.status, 405);
-  assert.equal(method.headers.get("allow"), "POST");
+  assert.equal(method.headers.get("allow"), "GET, POST");
 
   const response = await fetch(baseUrl + "/api/admin/backups", {
     method: "POST",

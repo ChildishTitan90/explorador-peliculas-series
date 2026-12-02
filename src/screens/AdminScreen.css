@@ -16,8 +16,7 @@
 }
 
 .admin-heading > p:last-child,
-.admin-action-card p,
-.admin-inactive-note {
+.admin-action-card p {
   color: var(--muted);
   line-height: 1.6;
 }
@@ -90,13 +89,40 @@
   color: #b6e3c2;
 }
 
-.admin-coming-soon {
-  color: var(--dim);
+.admin-backup-history {
+  display: grid;
+  width: 100%;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.admin-backup-history-item {
+  display: grid;
+  gap: 6px;
+  padding: 14px;
+  border: 1px solid #ffffff1a;
+  border-radius: 12px;
+  background: #090b0f80;
+}
+
+.admin-backup-history-date,
+.admin-backup-history-user,
+.admin-backup-history-empty {
+  color: var(--muted);
   font-size: 12px;
 }
 
-.admin-inactive-note {
-  margin-top: 24px;
+.admin-backup-history-reason {
+  margin: 0;
+  color: var(--text) !important;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.admin-backup-history-user {
+  margin: 0;
 }
 
 .admin-home-link {

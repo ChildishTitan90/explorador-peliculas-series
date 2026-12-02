@@ -530,6 +530,34 @@ async function ensureBackupAuditTable(client) {
   `);
 }
 
+async function backupHistory() {
+  const databaseUrl = process.env.BACKUP_DESTINATION_DATABASE_URL?.trim();
+  if (!databaseUrl) {
+    fail(503, "Falta configurar BACKUP_DESTINATION_DATABASE_URL para consultar el historial.");
+  }
+  const client = await connectBackupDestination(databaseUrl);
+  try {
+    const table = await client.query(
+      "SELECT to_regclass($1) IS NOT NULL AS exists",
+      [`${auditSchema}.admin_backups`],
+    );
+    if (!table.rows[0].exists) return [];
+
+    const result = await client.query(`
+      SELECT id, created_at, created_by_username, created_by_display_name, reason
+      FROM ${auditSchema}.admin_backups
+      ORDER BY created_at DESC, id DESC
+    `);
+    return result.rows;
+  } finally {
+    try {
+      await client.end();
+    } catch {
+      console.error("No se pudo cerrar la conexión del historial de backups.");
+    }
+  }
+}
+
 function storageHeaders(serviceKey) {
   return {
     apikey: serviceKey,
@@ -634,8 +662,8 @@ function auditFailure(error) {
 export default async function createAdminBackup(request, response) {
   response.setHeader("Cache-Control", "no-store");
   response.setHeader("Content-Type", "application/json; charset=utf-8");
-  if (request.method !== "POST") {
-    response.setHeader("Allow", "POST");
+  if (!["GET", "POST"].includes(request.method)) {
+    response.setHeader("Allow", "GET, POST");
     response.statusCode = 405;
     response.end(JSON.stringify({ error: "Método no permitido." }));
     return;
@@ -646,10 +674,21 @@ export default async function createAdminBackup(request, response) {
   let destinationClient;
   let lockAcquired = false;
   try {
-    if (!originAllowed(request)) fail(403, "Origen de solicitud no permitido.");
+    if ((request.method !== "GET" || request.headers.origin) && !originAllowed(request)) {
+      fail(403, "Origen de solicitud no permitido.");
+    }
     const user = await currentUser(request);
-    if (!user) fail(401, "Inicia sesión para crear un backup.");
+    if (!user) {
+      fail(401, request.method === "GET"
+        ? "Inicia sesión para revisar el historial de backups."
+        : "Inicia sesión para crear un backup.");
+    }
     if (!user.is_admin) fail(403, "Solo el administrador puede crear backups.");
+    if (request.method === "GET") {
+      response.statusCode = 200;
+      response.end(JSON.stringify({ backups: await backupHistory() }));
+      return;
+    }
     if (process.env.VERCEL) {
       fail(503, "Crear backups requiere el worker local con pg_dump; todavía no está habilitado en Vercel.");
     }

@@ -477,7 +477,8 @@ credenciales PostgreSQL deben mantenerse privadas y los caracteres reservados
 de la contraseña deben codificarse para URL. La generación funciona en el
 servidor local; en Vercel se requiere desplegar un worker con `pg_dump` y
 `pg_restore` antes de habilitarla en producción.
-El historial visual todavía está pendiente.
+El panel permite revisar el historial de backups con razón, administrador y
+fecha/hora registrados en la base destino.
 
 Para previsualizar esta pantalla sin base de datos en desarrollo, iniciar Vite
 y abrir `http://localhost:5173/?admin-preview=1#/`. Este modo solo está
