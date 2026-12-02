@@ -9,3 +9,4 @@
 \ir 009_presentacion_titulos.sql
 \ir 010_privacidad_social.sql
 \ir 011_calificaciones_temporada.sql
+\ir 012_calificaciones_serie.sql

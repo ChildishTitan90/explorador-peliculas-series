@@ -443,6 +443,32 @@ test("cuentas y funciones sociales con PostgreSQL real", { skip: !process.env.TE
       await assert.rejects(pg.query("INSERT INTO cinepollis.titles(kind,tmdb_id,title,series_tmdb_id,season_number) VALUES('season',999999,'Duplicada',1399,1)"),
         error => error.code === "23505");
     });
+    await t.test("la nota de la serie es independiente y cada episodio tiene sus propias críticas públicas", async () => {
+      await checkScore(await rate(season, 3.5), 3.5, 0, 3.5);
+      await checkScore(await rate(episode(1), 4, { review: "Crítica del episodio", spoiler: true }), 4, 1, 3.5);
+      const series = { kind: "tv", id: 1399 };
+      const saved = await rate(series, 5, { review: "Crítica de la serie" });
+      await checkScore(saved, 4, 1, 3.5);
+      const seriesEntry = saved.data.entries.find(row => row.item.media_type === "tv" && row.item.id === series.id);
+      assert.equal(seriesEntry.score, 5);
+      assert.equal(Number(saved.data.profile.episodes_watched), 2);
+      const results = await request("/api/users/reviews?kind=tv&id=1399");
+      assert.equal(results.status, 200);
+      assert.ok(results.data.reviews.some(review => review.id === seriesEntry.id && review.kind === "tv"));
+      const episodeUrl = "/api/users/reviews?kind=episode&id=" + episode(1).id;
+      const episodeReviews = await request(episodeUrl);
+      assert.equal(episodeReviews.status, 200);
+      const reviews = episodeReviews.data.reviews.filter(review => review.username === b.username);
+      assert.equal(reviews.length, 1);
+      assert.equal(reviews[0].review, "Crítica del episodio");
+      assert.equal(reviews[0].spoiler, true);
+      assert.equal((await request("/api/users/reviews?kind=episode&id=" + episode(2).id)).data.reviews.length, 0);
+      const removed = await rate(series, undefined, { remove: true });
+      await checkScore(removed, 4, 1, 3.5);
+      assert.equal(removed.data.entries.find(row => row.id === seriesEntry.id).score, null);
+      assert.equal((await request("/api/users/reviews?kind=tv&id=1399")).data.reviews
+        .some(review => review.id === seriesEntry.id), false);
+    });
   } finally {
     await stop();
     await getPostgres().query("DELETE FROM cinepollis.users WHERE username=ANY($1::text[])", [created]);

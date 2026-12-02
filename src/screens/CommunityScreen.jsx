@@ -2,7 +2,7 @@ import { useState } from "react";
 import UserSearch from "../components/UserSearch";
 import { useResource } from "../application/useResource";
 import { Status } from "../components/ui";
-import { imageUrl } from "../presentation/moviePresentation";
+import { href, imageUrl } from "../presentation/moviePresentation";
 import "../social/social.css";
 
 async function loadActivity(cursor, signal) {
@@ -17,7 +17,10 @@ function PublicReview({ entry }) {
   const title = entry.title;
   const episode = title.kind === "episode";
   const season = title.kind === "season";
-  const link = "#/" + (title.kind === "movie" ? "pelicula/" : "serie/") + (episode || season ? title.seriesTmdbId : title.tmdbId);
+  const link = href({
+    id: title.tmdbId, media_type: title.kind, seriesId: title.seriesTmdbId,
+    season: title.seasonNumber, episode: title.episodeNumber,
+  });
   return <article className="activity-card">
     <a className="activity-photo" href={link} aria-label={"Ver " + title.name}>
       <img src={imageUrl(title.backdropPath || title.posterPath)} alt="" loading="lazy" />
@@ -69,7 +72,7 @@ export default function CommunityScreen() {
     <UserSearch />
     <div className="activity-heading"><h1>Actividad de la comunidad</h1>
       <button className="button glass" disabled={resource.loading} onClick={resource.retry}>Actualizar</button></div>
-    <p>Calificaciones y críticas de personas con historial público.</p>
+    <p className="activity-description">Calificaciones y críticas de personas con historial público.</p>
     {resource.loading ? <CommunitySkeleton /> : (
       <Status resource={resource}>
         <div className="social-grid">{resource.data?.entries.map(entry => <PublicReview key={entry.id + entry.review + entry.score} entry={entry} />)}</div>

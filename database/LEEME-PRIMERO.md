@@ -1,6 +1,6 @@
 # Cinepollis · Entrega v3
 
-Instalación nueva: ejecutar database/postgresql/instalar.sql con psql y ON_ERROR_STOP=1. Incluye 001, 004, 005, 006, 007, 009, 010 y 011. La migración 008 requiere los roles específicos del equipo. En Atlas ejecutar mongodb/001_atlas.js. El script SQL 002 carga datos ficticios opcionales y 003 contiene ejemplos de consultas.
+Instalación nueva: ejecutar database/postgresql/instalar.sql con psql y ON_ERROR_STOP=1. Incluye 001, 004, 005, 006, 007, 009, 010, 011 y 012. La migración 008 requiere los roles específicos del equipo. En Atlas ejecutar mongodb/001_atlas.js. El script SQL 002 carga datos ficticios opcionales y 003 contiene ejemplos de consultas.
 
 Si ya instalaste v2 (incluida la migración 004), ejecutar solo 005. Si instalaste únicamente 001, ejecutar 004 y después 005. Aplicar cada migración una sola vez.
 
@@ -39,3 +39,7 @@ CREATE en el esquema: hay que usar al propietario de las tablas y vistas
 (o un administrador con permisos equivalentes). La API informa si esta
 capacidad está instalada y mantiene la calificación por episodio disponible
 mientras la migración esté pendiente.
+
+### Nota directa de series
+
+En bases existentes, el propietario de la función debe aplicar `postgresql/012_calificaciones_serie.sql` después de 011. La nota directa se guarda en la entrada de la serie. Las vistas de promedio por temporada y serie conservan el cálculo existente.

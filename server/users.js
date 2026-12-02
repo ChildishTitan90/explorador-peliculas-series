@@ -118,7 +118,7 @@ async function statistics(client, name, viewer, params) {
 async function publicReviews(client, params) {
   const kind = params.get("kind");
   const id = Number(params.get("id"));
-  if (!["movie", "tv"].includes(kind) || !Number.isSafeInteger(id) || id <= 0) fail(400, "Título no válido.");
+  if (!["movie", "tv", "episode"].includes(kind) || !Number.isSafeInteger(id) || id <= 0) fail(400, "Título no válido.");
   const { rows } = await client.query(
     `SELECT e.id,e.score,e.review,e.spoiler,e.first_rated_at,u.username,u.display_name,
        t.kind,t.season_number,t.episode_number
@@ -126,7 +126,7 @@ async function publicReviews(client, params) {
      JOIN cinepollis.titles t ON t.id=e.title_id
      WHERE u.public_history AND u.email IS NOT NULL AND u.password_hash IS NOT NULL
        AND e.score IS NOT NULL AND length(trim(e.review)) > 0
-       AND (($1='movie' AND t.kind='movie' AND t.tmdb_id=$2)
+       AND ((t.kind=$1 AND t.tmdb_id=$2)
          OR ($1='tv' AND t.kind IN ('season','episode') AND t.series_tmdb_id=$2))
      ORDER BY e.first_rated_at DESC NULLS LAST,e.id DESC LIMIT 100`, [kind,id]);
   return { reviews: rows };

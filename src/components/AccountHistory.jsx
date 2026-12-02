@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { imageUrl } from "../services/interfaceApi";
+import { href } from "../presentation/moviePresentation";
 import Icon from "./Icon";
 import { seasonRatingSummary } from "../domain/ratingSummary";
 
@@ -57,8 +58,7 @@ function HistoryTitle({ entry, own, entries }) {
   const episode = item.media_type === "episode";
   const season = item.media_type === "season";
   const summary = season ? seasonRatingSummary(entries, item.seriesId, item.season) : null;
-  const link = "#/" + (item.media_type === "movie" ? "pelicula/" : "serie/") + (episode || season ? item.seriesId : item.id)
-    + (own && entry.score !== null ? "?critica=" + entry.id : "");
+  const link = href(item, own && entry.score !== null ? entry.id : null);
   return <article className={"card account-title" + (entry.sharedWith?.length ? " shared-viewing" : "")}>
     <a href={link}><img loading="lazy" alt="" src={imageUrl(item.backdrop_path || item.poster_path)} />
       <div className="card-band">
