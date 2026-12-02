@@ -3,30 +3,12 @@ import { useAccount } from "../application/AccountContext";
 import RatingEditor from "../social/RatingEditor";
 
 function RatingForm({ item, account, heading }) {
-  const [notice, setNotice] = useState("");
   const mine = account.entries.find(entry => entry.item.media_type === item.media_type
     && entry.item.id === item.id && entry.score !== null);
-  async function save(rating) {
-    try {
-      await account.saveRating(item, rating);
-      setNotice("Calificación guardada en tu cuenta.");
-      return true;
-    } catch (error) { setNotice(error.message); return false; }
-  }
-  async function remove() {
-    try {
-      await account.removeRating(item);
-      setNotice(item.media_type === "season"
-        ? "Nota general eliminada. Se conservan las notas de los episodios."
-        : "Calificación eliminada. El título se conserva en Vistas.");
-      return true;
-    } catch (error) { setNotice(error.message); return false; }
-  }
-  return <>
-    <RatingEditor key={mine ? mine.id + ":" + mine.score + ":" + mine.review + ":" + mine.spoiler : "new"}
-      mine={mine} heading={heading} onSave={save} onDelete={remove} />
-    <p role="status">{notice}</p>
-  </>;
+  return <RatingEditor key={mine ? mine.score + ":" + mine.review + ":" + mine.spoiler : "new"}
+    mine={mine} heading={heading}
+    onSave={rating => { account.saveRating(item, rating); return true; }}
+    onDelete={() => { account.removeRating(item); return true; }} />;
 }
 
 export default function MyRatingPanel({

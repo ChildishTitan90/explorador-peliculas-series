@@ -121,7 +121,7 @@ async function publicReviews(client, params) {
   if (!["movie", "tv", "episode"].includes(kind) || !Number.isSafeInteger(id) || id <= 0) fail(400, "Título no válido.");
   const { rows } = await client.query(
     `SELECT e.id,e.score,e.review,e.spoiler,e.first_rated_at,u.username,u.display_name,
-       t.kind,t.season_number,t.episode_number
+       t.kind,t.tmdb_id,t.season_number,t.episode_number
      FROM cinepollis.entries e JOIN cinepollis.users u ON u.id=e.user_id
      JOIN cinepollis.titles t ON t.id=e.title_id
      WHERE u.public_history AND u.email IS NOT NULL AND u.password_hash IS NOT NULL

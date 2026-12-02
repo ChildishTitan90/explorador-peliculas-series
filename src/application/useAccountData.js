@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { applyPendingRatings } from "../domain/optimisticRatings";
 import { accountRequest, titleIdentity } from "../services/accountApi";
 
 const emptyLists = () => ({ favoritos: [], "quiero-ver": [], "ya-vi": [] });
@@ -13,6 +14,10 @@ export function useAccountData(user) {
   const pendingRef = useRef([]);
   const nextId = useRef(0);
   const [notice, setNotice] = useState("");
+  const [pendingRatings, setPendingRatings] = useState([]);
+  const pendingRatingsRef = useRef([]);
+  const activeUser = useRef(userId);
+  useEffect(() => { activeUser.current = userId; }, [userId]);
   useEffect(() => { if (!notice) return; const timer = setTimeout(() => setNotice(""), 4000); return () => clearTimeout(timer); }, [notice]);
   useEffect(() => {
     if (!userId) return;
@@ -37,7 +42,8 @@ export function useAccountData(user) {
     };
   }, [userId, revision]);
   const owned = userId && state.userId === userId;
-  const entries = owned ? state.entries : [];
+  const confirmedEntries = owned ? state.entries : [];
+  const entries = applyPendingRatings(confirmedEntries, pendingRatings, userId);
   const saved = emptyLists();
   for (const entry of entries) {
     if (["episode", "season"].includes(entry.item.media_type)) continue;
@@ -89,8 +95,22 @@ export function useAccountData(user) {
     }
   }
 
+  function updateRating(item, rating, remove = false) {
+    const change = { id: ++nextId.current, userId, item, rating, remove, date: new Date().toISOString() };
+    pendingRatingsRef.current = [...pendingRatingsRef.current, change];
+    setPendingRatings(pendingRatingsRef.current);
+    mutate("rating", { title: titleIdentity(item), ...(remove ? { remove: true } : rating) })
+      .catch(() => {
+        if (activeUser.current === userId) setNotice("No se pudo guardar la calificación o crítica.");
+      })
+      .finally(() => {
+        pendingRatingsRef.current = pendingRatingsRef.current.filter(entry => entry.id !== change.id);
+        setPendingRatings(pendingRatingsRef.current);
+      });
+  }
+
   return {
-    user, entries, saved, profile: owned ? state.profile : null,
+    user, entries, confirmedEntries, saved, profile: owned ? state.profile : null,
     seasonRatingsEnabled: Boolean(owned && state.profile?.season_ratings_enabled),
     loading: Boolean(userId && !owned),
     error: owned ? state.error : "",
@@ -99,7 +119,7 @@ export function useAccountData(user) {
     rewatch: item => mutate("rewatch", { title: titleIdentity(item) }),
     refresh: () => setRevision(value => value + 1),
     setPrivacy: publicHistory => mutate("privacy", { publicHistory }),
-    saveRating: (item, rating) => mutate("rating", { title: titleIdentity(item), ...rating }),
-    removeRating: (item) => mutate("rating", { title: titleIdentity(item), remove: true }),
+    saveRating: (item, rating) => updateRating(item, rating),
+    removeRating: item => updateRating(item, null, true),
   };
 }
