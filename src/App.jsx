@@ -14,9 +14,12 @@ import { Home, Catalog, Detail, Modal } from "./application/controllers";
 import { useRealPlans, pendingPlan } from "./application/useRealPlans";
 import { useAppController } from "./application/useAppController";
 import CollectionScreen from "./screens/CollectionScreen";
+import AdminScreen from "./screens/AdminScreen";
 import "./App.css";
 export default function App() {
   const auth = useAuth();
+  const adminPreview = import.meta.env.DEV
+    && new URLSearchParams(location.search).get("admin-preview") === "1";
   const [welcome, setWelcome] = useState(false);
   function showWelcome() {
     location.hash = "#/";
@@ -75,6 +78,15 @@ export default function App() {
               {label}
             </a>
           ))}
+          {(auth.user?.is_admin || adminPreview) && (
+            <a
+              className={page === "administracion" ? "active admin-entry" : "admin-entry"}
+              aria-current={page === "administracion" ? "page" : undefined}
+              href="#/administracion"
+            >
+              Administración
+            </a>
+          )}
         </nav>
         <div className="social-nav-links">
           <a
@@ -85,6 +97,7 @@ export default function App() {
             <Icon name="search" />
           </a>
           {!auth.user && <a href="#/acceso">Entrar</a>}
+          {(auth.user?.is_admin || adminPreview) && <a className="admin-mobile-entry" href="#/administracion">Administración</a>}
           <a
             className="profile-entry"
             href={auth.user ? "#/cuenta" : "#/acceso"}
@@ -96,7 +109,13 @@ export default function App() {
         </div>
       </header>
       <main id="contenido" tabIndex="-1">
-        {page === "actividad" ? <CommunityScreen /> : page === "cuenta" ? <AccountScreen key={auth.user?.id} logout={auth.logout} planStore={planStore} /> : accessPage ? <AccessScreen key={page} auth={auth} register={page === "registro"} onLogin={showWelcome} /> : page === "perfil" ? (
+        {page === "administracion" ? auth.loading && !adminPreview ? <p className="status" role="status">Comprobando tu sesión…</p> : auth.user?.is_admin || adminPreview ? <AdminScreen /> : (
+          <section className="admin-access-denied">
+            <h1>Acceso restringido</h1>
+            <p>Esta sección está disponible únicamente para el administrador.</p>
+            <a className="button light" href={auth.user ? "#/" : "#/acceso"}>{auth.user ? "Volver al inicio" : "Iniciar sesión"}</a>
+          </section>
+        ) : page === "actividad" ? <CommunityScreen /> : page === "cuenta" ? <AccountScreen key={auth.user?.id} logout={auth.logout} planStore={planStore} /> : accessPage ? <AccessScreen key={page} auth={auth} register={page === "registro"} onLogin={showWelcome} /> : page === "perfil" ? (
           <ProfileScreen key={route.id + ":" + auth.user?.id} username={route.id} planStore={planStore} />
         ) : page === "personas" ? (
           <PeopleScreen key={route.id + ":" + route.section} username={route.id} section={route.section} />

@@ -2,6 +2,11 @@
 
 Instalación nueva: ejecutar database/postgresql/instalar.sql con psql y ON_ERROR_STOP=1. Incluye 001, 004, 005, 006, 007, 009, 010 y 011. La migración 008 requiere los roles específicos del equipo. En Atlas ejecutar mongodb/001_atlas.js. El script SQL 002 carga datos ficticios opcionales y 003 contiene ejemplos de consultas.
 
+`postgresql/012_admin_backups.sql` pertenece al diseño anterior de auditoría
+en la base de origen y no se requiere para el flujo actual. La auditoría se
+crea automáticamente en el esquema privado `cinepollis_backup_control` de la
+base destino. Si 012 ya se aplicó, su tabla queda sin uso y puede conservarse.
+
 Si ya instalaste v2 (incluida la migración 004), ejecutar solo 005. Si instalaste únicamente 001, ejecutar 004 y después 005. Aplicar cada migración una sola vez.
 
 ## Acceso desde Cinepollis

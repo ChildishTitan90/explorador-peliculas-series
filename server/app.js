@@ -6,6 +6,7 @@ import activity from "./activity.js";
 import users from "./users.js";
 import plans from "./plans.js";
 import recommendations from "./recommendations.js";
+import adminBackups from "./adminBackups.js";
 
 const app = express();
 
@@ -19,6 +20,7 @@ app.all("/api/activity", activity);
 app.all("/api/users/:action", users);
 app.all("/api/plans/:action", plans);
 app.all("/api/auth/:action", auth);
+app.all("/api/admin/backups", adminBackups);
 app.all("/api/account/:action", account);
 app.all("/api/recommendations", recommendations);
 

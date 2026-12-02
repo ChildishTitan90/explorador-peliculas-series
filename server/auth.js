@@ -3,6 +3,7 @@ import argon2 from "argon2";
 import { getPostgres } from "./databases.js";
 
 const cookieName = "cinepollis_session";
+const administratorEmail = "admin@cinepollis.com";
 const lifetime = 7 * 24 * 60 * 60;
 const passwordOptions = { type: argon2.argon2id, memoryCost: 19456, timeCost: 2, parallelism: 1 };
 const testSiteKey = "1x00000000000000000000AA";
@@ -10,6 +11,10 @@ const testSecret = "1x0000000000000000000000000000000AA";
 const deployed = () => Boolean(process.env.VERCEL || process.env.NODE_ENV === "production");
 const testingCaptcha = () => !deployed() && process.env.AUTH_TEST_CAPTCHA === "true";
 let dummyHash;
+
+export function isAdministratorEmail(email) {
+  return typeof email === "string" && email.trim().toLowerCase() === administratorEmail;
+}
 
 export function fail(status, message) {
   const error = new Error(message);
@@ -108,15 +113,24 @@ export async function currentUser(request) {
   const digest = tokenDigest(request);
   if (!digest) return null;
   const result = await getPostgres().query(
-    `SELECT u.id,u.username,u.display_name FROM cinepollis.login_sessions s
+    `SELECT u.id,u.username,u.display_name,u.email FROM cinepollis.login_sessions s
      JOIN cinepollis.users u ON u.id=s.user_id WHERE s.token_hash=$1 AND s.expires_at>clock_timestamp()`,
     [digest],
   );
-  return result.rows[0] || null;
+  const user = result.rows[0];
+  return user ? {
+    id: user.id,
+    username: user.username,
+    display_name: user.display_name,
+    is_admin: isAdministratorEmail(user.email),
+  } : null;
 }
 
 async function register(request, body) {
   const { email, password } = credentials(body);
+  if (isAdministratorEmail(email)) {
+    fail(409, "No pudimos registrar esos datos. Prueba con otro correo o usuario.");
+  }
   const username = typeof body.username === "string" ? body.username.trim().toLowerCase() : "";
   const displayName = typeof body.displayName === "string" ? body.displayName.trim() : "";
   if (!/^[a-z0-9_]{3,24}$/.test(username) || !displayName || displayName.length > 60) {
@@ -144,7 +158,7 @@ async function login(request, response, body) {
   try {
     await client.query("BEGIN");
     const { rows } = await client.query(
-      "SELECT id,username,display_name,password_hash,login_blocked_until FROM cinepollis.users WHERE lower(email)=$1 FOR UPDATE",
+      "SELECT id,username,display_name,email,password_hash,login_blocked_until FROM cinepollis.users WHERE lower(email)=$1 FOR UPDATE",
       [email],
     );
     const account = rows[0];
@@ -176,7 +190,14 @@ async function login(request, response, body) {
     }
     if (result.rows[0].outcome !== "created") fail(429, "El acceso está bloqueado temporalmente.");
     setCookie(response, token, lifetime);
-    return { user: { id: account.id, username: account.username, display_name: account.display_name } };
+    return {
+      user: {
+        id: account.id,
+        username: account.username,
+        display_name: account.display_name,
+        is_admin: isAdministratorEmail(account.email),
+      },
+    };
   } catch (error) {
     await client.query("ROLLBACK").catch(() => {});
     throw error;

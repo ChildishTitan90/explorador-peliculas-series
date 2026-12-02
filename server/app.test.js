@@ -62,6 +62,37 @@ test("Express conserva el rechazo de un origen no permitido", async () => {
   assert.deepEqual(await response.json(), { error: "Origen de solicitud no permitido." });
 });
 
+test("Express no permite registrar el correo reservado del administrador", async () => {
+  const response = await fetch(baseUrl + "/api/auth/register", {
+    method: "POST",
+    headers: { Origin: origin, "Content-Type": "application/json" },
+    body: JSON.stringify({
+      displayName: "Admin",
+      username: "admin_test",
+      email: "Admin@Cinepollis.com",
+      password: "una-clave-de-prueba",
+    }),
+  });
+  assert.equal(response.status, 409);
+  assert.deepEqual(await response.json(), {
+    error: "No pudimos registrar esos datos. Prueba con otro correo o usuario.",
+  });
+});
+
+test("Express no permite crear backups sin sesión y limita el método", async () => {
+  const method = await fetch(baseUrl + "/api/admin/backups");
+  assert.equal(method.status, 405);
+  assert.equal(method.headers.get("allow"), "POST");
+
+  const response = await fetch(baseUrl + "/api/admin/backups", {
+    method: "POST",
+    headers: { Origin: origin, "Content-Type": "application/json" },
+    body: JSON.stringify({ reason: "Prueba de autorización" }),
+  });
+  assert.equal(response.status, 401);
+  assert.deepEqual(await response.json(), { error: "Inicia sesión para crear un backup." });
+});
+
 for (const [name, contentType, body, status, message] of [
   ["JSON inválido", "application/json", "{", 400, "Revisa los datos del formulario."],
   ["arreglo JSON", "application/json", "[]", 400, "Revisa los datos del formulario."],

@@ -441,6 +441,48 @@ se rechaza el nuevo login. Una sesión inactiva se reemplaza, invalidando
 su token anterior. La página confirma actividad una vez por minuto cuando
 está visible y se usó recientemente. Consultar la sesión no renueva actividad.
 
+La cuenta existente `admin@cinepollis.com` tiene la opción **Administración**
+en el header para abrir `#/administracion`. El servidor valida la sesión y el
+correo; el registro público reserva esa dirección para impedir su suplantación.
+El panel permite crear un dump PostgreSQL con una razón obligatoria de hasta
+500 caracteres. La fecha, el administrador, la razón, el tamaño, el checksum y
+el alcance parcial se guardan en la tabla privada
+`cinepollis_backup_control.admin_backups` del proyecto destino.
+
+Para habilitar backups hay que instalar `pg_dump` y `pg_restore` en el servidor
+local. No se requiere aplicar una migración en el origen: el servidor crea el
+esquema de auditoría privado en el proyecto destino. `BACKUP_DATABASE_URL` es
+opcional: si se configura con una cuenta privilegiada para la misma base que
+`DATABASE_URL`, se intenta un dump completo del esquema de aplicación
+`cinepollis`. El proceso no incluye esquemas internos de Supabase como `auth`
+o `storage`. Si `BACKUP_DATABASE_URL` se deja vacío, usa `DATABASE_URL`, copia
+solo las filas visibles según sus permisos/RLS y omite los datos de tablas sin
+permiso de lectura. El panel informa que ese backup es parcial; las políticas
+RLS aún pueden ocultar filas de tablas incluidas.
+
+Configurar también `BACKUP_DESTINATION_DATABASE_URL` con la conexión del
+proyecto Supabase destino (base `postgres`), que debe ser distinto del origen.
+En cada operación, `pg_restore` reemplaza transaccionalmente los objetos
+incluidos en el dump; la base destino debe estar vacía antes del primer uso.
+Los roles globales y privilegios no se copian.
+Si las políticas RLS del origen mencionan roles que no existen en el destino,
+el worker crea roles homónimos `NOLOGIN` para restaurar las políticas, sin copiar
+contraseñas, membresías ni privilegios.
+
+El archivo `.dump` se guarda además en el bucket privado `cinepollis-backups`
+del proyecto indicado por `SUPABASE_URL`; configurar allí también
+`SUPABASE_SERVICE_ROLE_KEY` en `.env.server.local`, nunca usar `VITE_` para
+esta clave. El primer backup crea el bucket si todavía no existe. Las
+credenciales PostgreSQL deben mantenerse privadas y los caracteres reservados
+de la contraseña deben codificarse para URL. La generación funciona en el
+servidor local; en Vercel se requiere desplegar un worker con `pg_dump` y
+`pg_restore` antes de habilitarla en producción.
+El historial visual todavía está pendiente.
+
+Para previsualizar esta pantalla sin base de datos en desarrollo, iniciar Vite
+y abrir `http://localhost:5173/?admin-preview=1#/`. Este modo solo está
+disponible durante el desarrollo local y no habilita operaciones de backup.
+
 Los correos aún no se verifican y la recuperación de contraseña está pendiente.
 La búsqueda de personas, los perfiles y sus relaciones usan cuentas registradas en PostgreSQL. Los planes compartidos del prototipo siguen siendo locales y su backend está pendiente. La página Actividad utiliza las calificaciones públicas reales.
 
