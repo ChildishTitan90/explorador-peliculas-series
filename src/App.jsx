@@ -46,11 +46,12 @@ export default function App() {
     detail,
     active,
   } = useAppController([], auth, account);
+  const episodesPage = page === "serie" && route.section === "episodios";
   const accessPage = ["acceso", "registro"].includes(page);
   return (
     <AccountContext.Provider value={account}>
     <div
-      className={`app ${accessPage ? "access-page" : ""} ${detail ? "detail-page" : ""} ${["perfil", "personas", "actividad", "cuenta"].includes(page) ? "community-page" : ""}`}
+      className={`app ${accessPage ? "access-page" : ""} ${detail && !episodesPage ? "detail-page" : ""} ${["perfil", "personas", "actividad", "cuenta"].includes(page) ? "community-page" : ""}`}
     >
       <a
         className="skip-link"
@@ -114,6 +115,9 @@ export default function App() {
             key={`${page}:${route.id}`}
             type={page === "serie" ? "tv" : "movie"}
             reviewId={route.reviewId}
+            episodesPage={episodesPage}
+            season={route.season}
+            episode={route.episode}
             id={route.id}
             {...{ saved, toggle }}
             openModal={(kind, item) => setModal({ kind, item })}

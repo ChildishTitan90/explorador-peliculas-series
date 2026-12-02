@@ -1,6 +1,9 @@
+import PublicReviews from "../components/PublicReviews";
 import { useAccount } from "../application/AccountContext";
 import MyRatingPanel from "./MyRatingPanel";
 import TrailerPreview from "../components/TrailerPreview";
+import { seriesRatingSummary } from "../domain/ratingSummary";
+import SeriesNavigation from "../components/SeriesNavigation";
 import { chooseTrailer } from "../services/interfaceApi";
 import { useRef, useState } from "react";
 import Icon from "../components/Icon";
@@ -20,16 +23,15 @@ export default function DetailScreen({
   saved,
   toggle,
   openModal,
-  renderSeasons,
   reviewId,
 }) {
   const account = useAccount();
   const [rewatchMessage, setRewatchMessage] = useState("");
   const [rewatchBusy, setRewatchBusy] = useState(false);
   async function rewatch() { setRewatchBusy(true); setRewatchMessage(""); try { await account.rewatch(item); setRewatchMessage("Vista registrada hoy."); } catch (error) { setRewatchMessage(error.message || "No se pudo registrar la vista."); } finally { setRewatchBusy(false); } }
-  const [section, setSection] = useState("info");
   const [preview, setPreview] = useState(() => window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "paused" : "active");
   const position = useRef(0);
+  const seriesAverage = type === "tv" && item ? seriesRatingSummary(account.entries, item.id).score : null;
   const video = chooseTrailer(item?.videos?.results);
   const available = video && preview !== "unavailable";
   const sharedWatched = Boolean(item) && saved["ya-vi"].some((entry) => entry.sharedWatched && keyOf(entry) === keyOf(item));
@@ -113,6 +115,7 @@ export default function DetailScreen({
                 <Icon name="share" />
               </button>
             </div>
+            <div className="watched-actions">
             <button
               className="watched"
               disabled={sharedWatched}
@@ -122,6 +125,15 @@ export default function DetailScreen({
               <Icon name="check" />
               {inList("ya-vi") ? "Ya la vi" : "Marcar como vista"}
             </button>
+              {type === "movie" && account.user && inList("ya-vi") && (
+                <button className="button glass" disabled={rewatchBusy} onClick={rewatch}>
+                  Volví a verla
+                </button>
+              )}
+            </div>
+            {type === "movie" && account.user && inList("ya-vi") && rewatchMessage && (
+              <p className="rewatch-feedback" role="status">{rewatchMessage}</p>
+            )}
             {services.size === 0 && <p className="watch-unavailable">No disponible para ver en México</p>}
             {services.size > 0 && <div className="watch-icons" aria-label="Disponibilidad en México, datos de JustWatch">
               {[...services.values()].map(provider => <a key={provider.provider_id} href={region.link} target="_blank" rel="noreferrer" title={`${provider.provider_name} · ${provider.categories.join(" y ")} · Datos de JustWatch`} aria-label={`${provider.provider_name}: ${provider.categories.join(" y ")}. Consultar disponibilidad, datos de JustWatch`}>
@@ -129,33 +141,19 @@ export default function DetailScreen({
               </a>)}
             </div>}
           </section>
-          {type === "movie" && account.user && inList("ya-vi") && <div className="rewatch-action"><button className="button glass" disabled={rewatchBusy} onClick={rewatch}>Volví a verla</button>{rewatchMessage && <span role="status">{rewatchMessage}</span>}</div>}
-          <MyRatingPanel
-            key={`${type}:${item.id}:${reviewId || ""}`}
-            reviewId={reviewId}
-            item={item}
-            type={type}
-          />
+
+          {type === "tv" && <SeriesNavigation item={item} />}
+          {seriesAverage !== null && <p className="series-rating-average">
+            Promedio calculado de la serie <strong>★ {Number(seriesAverage).toLocaleString("es-MX")} / 5</strong>
+          </p>}
+          <PublicReviews key={`community-reviews:${type}:${item.id}:${reviewId || ""}`} item={item} type={type} reviewId={reviewId}>
+            <MyRatingPanel key={`my-rating:${type}:${item.id}:${reviewId || ""}`}
+              item={item} heading={type === "tv" ? "Tu calificación de la serie" : undefined}
+              prompt={type === "tv" ? "Calificar la serie" : undefined}
+              editPrompt={type === "tv" ? "Editar mi nota de la serie" : undefined}
+              initiallyExpanded={Boolean(reviewId)} />
+          </PublicReviews>
           <section className="detail-info">
-            {type === "tv" && (
-              <div className="chips">
-                <button
-                  className={`chip ${section === "info" ? "active" : ""}`}
-                  onClick={() => setSection("info")}
-                >
-                  Información
-                </button>
-                <button
-                  className={`chip ${section === "episodes" ? "active" : ""}`}
-                  onClick={() => setSection("episodes")}
-                >
-                  Temporadas y episodios
-                </button>
-              </div>
-            )}
-            {section === "episodes" && type === "tv" ? (
-              renderSeasons(item)
-            ) : (
               <div className="credits">
                 <div>
                   <p className="eyebrow">
@@ -182,7 +180,6 @@ export default function DetailScreen({
                   </p>
                 </div>
               </div>
-            )}
           </section>
           {item.recommendations?.results?.length > 0 && (
             <section className="recommendations">

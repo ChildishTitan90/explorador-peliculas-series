@@ -232,6 +232,19 @@ test("cuentas y funciones sociales con PostgreSQL real", { skip: !process.env.TE
       assert.equal(Object.hasOwn(other.data.entries[0], "favorite"), false);
       assert.equal(Object.hasOwn(other.data.entries[0], "watchlist"), false);
     });
+    await t.test("críticas públicas filtran título, privacidad y conservan marca de spoiler", async () => {
+      const url = "/api/users/reviews?kind=movie&id=550";
+      const publicResult = await request(url);
+      assert.equal(publicResult.status, 200);
+      const review = publicResult.data.reviews.find(entry => entry.username === b.username);
+      assert.equal(review.review, "Crítica de aceptación");
+      assert.equal(review.spoiler, true);
+      assert.equal((await request("/api/users/reviews?kind=movie&id=551")).data.reviews.length, 0);
+      assert.equal((await request("/api/users/reviews?kind=invalid&id=550")).status, 400);
+      await getPostgres().query("UPDATE cinepollis.users SET public_history=false WHERE id=$1", [userB.id]);
+      assert.equal((await request(url)).data.reviews.some(entry => entry.username === b.username), false);
+      await getPostgres().query("UPDATE cinepollis.users SET public_history=true WHERE id=$1", [userB.id]);
+    });
     await t.test("historial privado se omite del JSON ajeno y permanece accesible al dueño", async () => {
       const privateResult = await request("/api/account/privacy", { cookie: cookieB, body: { userId: userB.id, publicHistory: false } });
       assert.equal(privateResult.status, 200);
@@ -429,6 +442,32 @@ test("cuentas y funciones sociales con PostgreSQL real", { skip: !process.env.TE
         error => error.code === "23514");
       await assert.rejects(pg.query("INSERT INTO cinepollis.titles(kind,tmdb_id,title,series_tmdb_id,season_number) VALUES('season',999999,'Duplicada',1399,1)"),
         error => error.code === "23505");
+    });
+    await t.test("la nota de la serie es independiente y cada episodio tiene sus propias críticas públicas", async () => {
+      await checkScore(await rate(season, 3.5), 3.5, 0, 3.5);
+      await checkScore(await rate(episode(1), 4, { review: "Crítica del episodio", spoiler: true }), 4, 1, 3.5);
+      const series = { kind: "tv", id: 1399 };
+      const saved = await rate(series, 5, { review: "Crítica de la serie" });
+      await checkScore(saved, 4, 1, 3.5);
+      const seriesEntry = saved.data.entries.find(row => row.item.media_type === "tv" && row.item.id === series.id);
+      assert.equal(seriesEntry.score, 5);
+      assert.equal(Number(saved.data.profile.episodes_watched), 2);
+      const results = await request("/api/users/reviews?kind=tv&id=1399");
+      assert.equal(results.status, 200);
+      assert.ok(results.data.reviews.some(review => review.id === seriesEntry.id && review.kind === "tv"));
+      const episodeUrl = "/api/users/reviews?kind=episode&id=" + episode(1).id;
+      const episodeReviews = await request(episodeUrl);
+      assert.equal(episodeReviews.status, 200);
+      const reviews = episodeReviews.data.reviews.filter(review => review.username === b.username);
+      assert.equal(reviews.length, 1);
+      assert.equal(reviews[0].review, "Crítica del episodio");
+      assert.equal(reviews[0].spoiler, true);
+      assert.equal((await request("/api/users/reviews?kind=episode&id=" + episode(2).id)).data.reviews.length, 0);
+      const removed = await rate(series, undefined, { remove: true });
+      await checkScore(removed, 4, 1, 3.5);
+      assert.equal(removed.data.entries.find(row => row.id === seriesEntry.id).score, null);
+      assert.equal((await request("/api/users/reviews?kind=tv&id=1399")).data.reviews
+        .some(review => review.id === seriesEntry.id), false);
     });
   } finally {
     await stop();

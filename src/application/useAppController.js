@@ -10,6 +10,8 @@ function parseRoute() {
     section,
     query: params.get("q") || "",
     reviewId: params.get("critica"),
+    season: params.has("temporada") ? Number(params.get("temporada")) : null,
+    episode: params.has("episodio") ? Number(params.get("episodio")) : null,
   };
 }
 const lists = ["favoritos", "quiero-ver", "ya-vi"];
