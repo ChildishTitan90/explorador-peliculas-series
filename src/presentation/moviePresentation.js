@@ -51,5 +51,19 @@ export const backdrop = (item, size = "original") =>
   })[item.id] ||
   imageUrl(item.backdrop_path || item.poster_path, size);
 
-export const href = (item) =>
-  `#/${item.media_type === "tv" ? "serie" : "pelicula"}/${item.id}`;
+export function episodesHref(seriesId, season, episode, reviewId) {
+  const params = new URLSearchParams();
+  if (season != null) params.set("temporada", season);
+  if (episode != null) params.set("episodio", episode);
+  if (reviewId) params.set("critica", reviewId);
+  const query = params.toString();
+  return `#/serie/${seriesId}/episodios${query ? "?" + query : ""}`;
+}
+
+export function href(item, reviewId) {
+  if (item.media_type === "episode" || item.media_type === "season") {
+    return episodesHref(item.seriesId, item.season, item.episode, reviewId);
+  }
+  const path = `#/${item.media_type === "tv" ? "serie" : "pelicula"}/${item.id}`;
+  return reviewId ? path + "?critica=" + encodeURIComponent(reviewId) : path;
+}

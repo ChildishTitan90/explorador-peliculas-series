@@ -15,6 +15,7 @@ import HomeScreen from "../screens/HomeScreen";
 import CatalogScreen from "../screens/CatalogScreen";
 import DetailScreen from "../screens/DetailScreen";
 import SeasonScreen from "../screens/SeasonScreen";
+import { Status } from "../components/ui";
 import ModalView from "../components/ModalView";
 export function Home(props) {
   const resource = useResource(fetchRandomHomeCatalog, []);
@@ -104,28 +105,30 @@ export function Catalog({ page, query: initialQuery, ...props }) {
   );
 }
 
-export function SeasonList({ item }) {
-  const seasons = item.seasons?.filter((s) => s.season_number > 0) || [];
-  const [number, setNumber] = useState(seasons[0]?.season_number || 1);
+function SeriesEpisodes({ item, season, episode, reviewId }) {
+  const seasons = item.seasons?.filter(season => season.season_number >= 0) || [];
+  const selected = seasons.find(entry => entry.season_number === season)
+    || seasons.find(entry => entry.season_number > 0) || seasons[0];
+  const number = selected?.season_number;
   const resource = useResource(
-    (signal) => fetchSeason(item.id, number, signal),
+    (signal) => number == null ? null : fetchSeason(item.id, number, signal),
     [item.id, number],
   );
-  return <SeasonScreen {...{ item, seasons, number, setNumber, resource }} />;
+  return <SeasonScreen key={number} {...{ item, seasons, number, resource, episode, reviewId }} />;
 }
-export function Detail({ type, id, ...props }) {
+
+export function Detail({ type, id, episodesPage, season, episode, ...props }) {
   const resource = useResource(
     (signal) => fetchDetails(type, id, signal),
     [type, id],
   );
   const item = resource.data;
-  return (
-    <DetailScreen
-      {...props}
-      {...{ type, resource, item }}
-      renderSeasons={(item) => <SeasonList item={item} />}
-    />
-  );
+  if (episodesPage) {
+    return <Status resource={resource}>
+      {item && <SeriesEpisodes key={item.id} {...{ item, season, episode }} reviewId={props.reviewId} />}
+    </Status>;
+  }
+  return <DetailScreen {...props} {...{ type, resource, item }} />;
 }
 export function Modal({ modal, close }) {
   const [copied, setCopied] = useState(false);

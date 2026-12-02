@@ -123,8 +123,7 @@ async function changeList(client, userId, title, titleId, body) {
   );
 }
 
-async function changeRating(client, userId, title, titleId, body) {
-  if (title.kind === "tv") fail(400, "Califica una temporada o sus episodios para obtener el promedio de la serie.");
+async function changeRating(client, userId, titleId, body) {
   if (body.remove === true) {
     await client.query(
       "UPDATE cinepollis.entries SET score=NULL WHERE user_id=$1 AND title_id=$2", [userId, titleId],
@@ -180,7 +179,7 @@ export default async function account(request, response) {
           if (!existing.watched) fail(409, "Marca primero la película como vista.");
           if (existing.today) fail(409, "Ya registraste esta película hoy.");
           await client.query("SELECT cinepollis.record_movie($1,$2)", [user.id, titleId]);
-        } else await changeRating(client, user.id, title, titleId, body);
+        } else await changeRating(client, user.id, titleId, body);
       }
       await client.query(
         "UPDATE cinepollis.login_sessions SET last_seen_at=clock_timestamp() WHERE token_hash=$1",
@@ -203,7 +202,11 @@ export default async function account(request, response) {
     response.end(JSON.stringify({ userId: user.id, entries: result, profile, ...ratingSummaries(result) }));
   } catch (error) {
     await client?.query("ROLLBACK").catch(() => {});
+    const seriesRatingsUnavailable = error.code === "P0001"
+      && error.message === "Las series se califican a través de sus episodios";
     response.statusCode = error.status || 503;
-    response.end(JSON.stringify({ error: error.status ? error.message : "No pudimos guardar o cargar tus datos. Intenta nuevamente." }));
+    const message = seriesRatingsUnavailable ? "La calificación general de series todavía no está habilitada."
+      : error.status ? error.message : "No pudimos guardar o cargar tus datos. Intenta nuevamente.";
+    response.end(JSON.stringify({ error: message }));
   } finally { client?.release(); }
 }
