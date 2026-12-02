@@ -791,3 +791,14 @@
 .rank-sparkles i:nth-child(4) { bottom: 6%; left: 26%; animation-delay: -2.5s; }
 @keyframes rank-twinkle { 0%, 100% { opacity: .25; transform: scale(.65); } 50% { opacity: 1; transform: scale(1.35); } }
 @media (prefers-reduced-motion: reduce) { .rank-sparkles i { animation: none; opacity: .65; } }
+
+.public-reviews { margin: 32px 0; }
+.public-reviews h2 { margin-bottom: 16px; font-size: 24px; }
+.public-reviews > p { color: var(--muted); }
+.public-review { padding: 20px; margin-bottom: 12px; border-radius: 18px; background: #ffffff0a; }
+.public-review-header { display: flex; justify-content: space-between; gap: 12px; align-items: baseline; }
+.public-review-header a { font-weight: 600; }
+.public-review-header small, .public-review-episode { color: var(--muted); font-weight: 400; }
+.public-review-header strong { color: var(--warm); white-space: nowrap; }
+.public-review-episode { margin-top: 8px; font-size: 13px; }
+.public-review-text { margin-top: 12px; white-space: pre-wrap; overflow-wrap: anywhere; }

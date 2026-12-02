@@ -1,3 +1,4 @@
+import PublicReviews from "../components/PublicReviews";
 import { useAccount } from "../application/AccountContext";
 import MyRatingPanel from "./MyRatingPanel";
 import TrailerPreview from "../components/TrailerPreview";
@@ -136,6 +137,7 @@ export default function DetailScreen({
             item={item}
             type={type}
           />
+          <PublicReviews key={`${type}:${item.id}:${reviewId || ""}`} item={item} type={type} reviewId={reviewId} />
           <section className="detail-info">
             {type === "tv" && (
               <div className="chips">

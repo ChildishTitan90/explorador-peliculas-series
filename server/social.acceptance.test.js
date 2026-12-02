@@ -232,6 +232,19 @@ test("cuentas y funciones sociales con PostgreSQL real", { skip: !process.env.TE
       assert.equal(Object.hasOwn(other.data.entries[0], "favorite"), false);
       assert.equal(Object.hasOwn(other.data.entries[0], "watchlist"), false);
     });
+    await t.test("críticas públicas filtran título, privacidad y conservan marca de spoiler", async () => {
+      const url = "/api/users/reviews?kind=movie&id=550";
+      const publicResult = await request(url);
+      assert.equal(publicResult.status, 200);
+      const review = publicResult.data.reviews.find(entry => entry.username === b.username);
+      assert.equal(review.review, "Crítica de aceptación");
+      assert.equal(review.spoiler, true);
+      assert.equal((await request("/api/users/reviews?kind=movie&id=551")).data.reviews.length, 0);
+      assert.equal((await request("/api/users/reviews?kind=invalid&id=550")).status, 400);
+      await getPostgres().query("UPDATE cinepollis.users SET public_history=false WHERE id=$1", [userB.id]);
+      assert.equal((await request(url)).data.reviews.some(entry => entry.username === b.username), false);
+      await getPostgres().query("UPDATE cinepollis.users SET public_history=true WHERE id=$1", [userB.id]);
+    });
     await t.test("historial privado se omite del JSON ajeno y permanece accesible al dueño", async () => {
       const privateResult = await request("/api/account/privacy", { cookie: cookieB, body: { userId: userB.id, publicHistory: false } });
       assert.equal(privateResult.status, 200);

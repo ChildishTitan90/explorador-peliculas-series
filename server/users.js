@@ -115,6 +115,23 @@ async function statistics(client, name, viewer, params) {
   }
   return { period, ...bounds, ...summary, badges, historyVisible, buckets, history };
 }
+async function publicReviews(client, params) {
+  const kind = params.get("kind");
+  const id = Number(params.get("id"));
+  if (!["movie", "tv"].includes(kind) || !Number.isSafeInteger(id) || id <= 0) fail(400, "Título no válido.");
+  const { rows } = await client.query(
+    `SELECT e.id,e.score,e.review,e.spoiler,e.first_rated_at,u.username,u.display_name,
+       t.kind,t.season_number,t.episode_number
+     FROM cinepollis.entries e JOIN cinepollis.users u ON u.id=e.user_id
+     JOIN cinepollis.titles t ON t.id=e.title_id
+     WHERE u.public_history AND u.email IS NOT NULL AND u.password_hash IS NOT NULL
+       AND e.score IS NOT NULL AND length(trim(e.review)) > 0
+       AND (($1='movie' AND t.kind='movie' AND t.tmdb_id=$2)
+         OR ($1='tv' AND t.kind IN ('season','episode') AND t.series_tmdb_id=$2))
+     ORDER BY e.first_rated_at DESC NULLS LAST,e.id DESC LIMIT 100`, [kind,id]);
+  return { reviews: rows };
+}
+
 export default async function users(request, response) {
   response.setHeader("Cache-Control", "no-store");
   response.setHeader("Content-Type", "application/json; charset=utf-8");
@@ -123,7 +140,7 @@ export default async function users(request, response) {
   let client;
   try {
     const writing = request.method === "POST" && action === "follow";
-    const reading = request.method === "GET" && ["search", "profile", "followers", "following", "statistics"].includes(action);
+    const reading = request.method === "GET" && ["search", "profile", "followers", "following", "statistics", "reviews"].includes(action);
     if (!writing && !reading) fail(405, "Método o ruta no admitidos.");
     if (writing && !originAllowed(request)) fail(403, "Origen de solicitud no permitido.");
     const viewer = await currentUser(request);
@@ -131,7 +148,7 @@ export default async function users(request, response) {
     const body = writing ? await readBody(request) : null;
     if (writing && body.userId !== viewer.id) fail(409, "La cuenta cambió. Recarga tus datos antes de guardar.");
     if (writing && typeof body.enabled !== "boolean") fail(400, "Indica si quieres seguir o dejar de seguir.");
-    const name = action === "search" ? null : username(writing ? body.username : url.searchParams.get("username"));
+    const name = ["search", "reviews"].includes(action) ? null : username(writing ? body.username : url.searchParams.get("username"));
     client = await getPostgres().connect();
     await client.query(writing ? "BEGIN" : "BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY");
     let result;
@@ -154,6 +171,7 @@ export default async function users(request, response) {
       result = await profile(client, name, viewer);
     } else if (action === "search") result = await search(client, url.searchParams.get("q"));
     else if (action === "profile") result = await profile(client, name, viewer);
+    else if (action === "reviews") result = await publicReviews(client, url.searchParams);
     else if (action === "statistics") result = await statistics(client, name, viewer, url.searchParams);
     else result = await connections(client, name, action, url.searchParams.get("offset"));
     await client.query("COMMIT");
