@@ -1,3 +1,5 @@
+> Esta rama usa solo PostgreSQL local y compras simuladas. Consulta [la guía vigente](database/BACKEND-LOCAL-COMPRAS.md). Las referencias anteriores a Supabase/Atlas corresponden a la versión compartida previa.
+
 # Cinepollis — Explorador de películas y series
 
 Proyecto iniciado en el **Tema 3: Programación del lado del cliente — Manejo de frameworks** y ampliado con un backend de Node.js y Express para la Unidad 4.

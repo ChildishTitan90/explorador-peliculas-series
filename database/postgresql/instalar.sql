@@ -10,3 +10,6 @@
 \ir 010_privacidad_social.sql
 \ir 011_calificaciones_temporada.sql
 \ir 012_calificaciones_serie.sql
+\ir 013_compras_simuladas.sql
+\ir 014_actividad_solo_postgres.sql
+\ir 015_tarjetas_simuladas.sql

@@ -1,7 +1,6 @@
 import { getPostgres } from "./databases.js";
 import { currentUser, tokenDigest, readBody, originAllowed, fail, validateSession } from "./auth.js";
 import { tmdbTitle } from "./tmdb.js";
-import { syncActivity } from "./activity.js";
 import { ratingSummaries } from "../src/domain/ratingSummary.js";
 
 export async function accountEntries(client, userId) {
@@ -27,7 +26,7 @@ export async function accountEntries(client, userId) {
   }));
 }
 
-async function storeTitle(client, title) {
+export async function storeTitle(client, title) {
   const result = await client.query(
     `INSERT INTO cinepollis.titles(kind,tmdb_id,title,poster_path,backdrop_path,
        series_tmdb_id,season_number,episode_number,presentation)
@@ -195,9 +194,6 @@ export default async function account(request, response) {
     await client.query("COMMIT");
     client.release();
     client = undefined;
-    if (writing) await syncActivity().catch(() => {
-      console.error("Actividad pendiente de sincronizar; se reintentará al consultar la comunidad.");
-    });
     response.statusCode = 200;
     response.end(JSON.stringify({ userId: user.id, entries: result, profile, ...ratingSummaries(result) }));
   } catch (error) {

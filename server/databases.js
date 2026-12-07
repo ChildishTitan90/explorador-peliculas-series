@@ -1,9 +1,7 @@
 import { Pool } from "pg";
-import { MongoClient } from "mongodb";
 
 let postgres;
-let mongo;
-let mongoConnection;
+
 
 function requiredSetting(name) {
   const value = process.env[name]?.trim();
@@ -13,7 +11,7 @@ function requiredSetting(name) {
 
 export function getPostgres() {
   if (!postgres) {
-    const connection = new URL(requiredSetting("DATABASE_URL"));
+    const connection = localDatabaseUrl(requiredSetting("DATABASE_URL"));
     if (!["postgres:", "postgresql:"].includes(connection.protocol)) {
       throw new Error("DATABASE_URL_INVALID");
     }
@@ -22,7 +20,8 @@ export function getPostgres() {
       connection.searchParams.delete(option);
     }
     const localOnly = ["localhost", "127.0.0.1", "[::1]"].includes(connection.hostname);
-    const disableTls = process.env.DATABASE_SSL_MODE === "disable";
+    // PostgreSQL de la laptop no requiere TLS; verify-full permite activarlo.
+    const disableTls = process.env.DATABASE_SSL_MODE !== "verify-full";
     if (disableTls && (!localOnly || process.env.VERCEL || process.env.NODE_ENV === "production")) {
       throw new Error("DATABASE_SSL_DISABLE_LOCAL_ONLY");
     }
@@ -45,31 +44,21 @@ export function getPostgres() {
   return postgres;
 }
 
-export async function getMongo() {
-  if (!mongoConnection) {
-    mongo = new MongoClient(requiredSetting("MONGODB_URI"), {
-      maxPoolSize: 3,
-      serverSelectionTimeoutMS: 8000,
-      connectTimeoutMS: 8000,
-      socketTimeoutMS: 10000,
-    });
-    const client = mongo;
-    mongoConnection = client.connect().catch(async (error) => {
-      mongoConnection = undefined;
-      mongo = undefined;
-      await client.close().catch(() => {});
-      throw error;
-    });
-  }
-  const client = await mongoConnection;
-  return client.db("cinepollis_social");
-}
-
 export async function closeDatabases() {
   const pool = postgres;
-  const client = mongo;
   postgres = undefined;
-  mongo = undefined;
-  mongoConnection = undefined;
-  await Promise.all([pool?.end(), client?.close()]);
+  await pool?.end();
+}
+
+export function localDatabaseUrl(value) {
+  let connection;
+  try { connection = new URL(value); }
+  catch { throw new Error("DATABASE_URL_INVALID"); }
+  if (!["postgres:", "postgresql:"].includes(connection.protocol)) throw new Error("DATABASE_URL_INVALID");
+  if (!["localhost", "127.0.0.1", "[::1]"].includes(connection.hostname)
+    || !/^\/(cinepollis|cinepollis_test_[a-z0-9_]+)$/.test(connection.pathname)
+    || process.env.VERCEL || process.env.NODE_ENV === "production") {
+    throw new Error("DATABASE_LOCAL_ONLY");
+  }
+  return connection;
 }

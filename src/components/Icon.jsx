@@ -1,4 +1,8 @@
 const paths = {
+  edit: <><path d="m16 3 5 5-12 12H4v-5L16 3Z" /><path d="m13 6 5 5" /></>,
+  cart: <><path d="M3 3h2l3 12h10l3-9H6" /><circle cx="9" cy="20" r="1" /><circle cx="18" cy="20" r="1" /></>,
+  receipt: <><path d="M5 3h14v18l-3-2-4 2-4-2-3 2V3Z" /><path d="M9 8h6M9 12h6" /></>,
+  trash: <><path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7M14 10v7" /></>,
   user: (
     <>
       <circle cx="12" cy="7" r="4" />

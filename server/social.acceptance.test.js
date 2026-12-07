@@ -12,7 +12,6 @@ test("cuentas y funciones sociales con PostgreSQL real", { skip: !process.env.TE
   process.env.AUTH_TEST_CAPTCHA = "true";
   process.env.APP_ORIGIN = "http://localhost:5173";
   process.env.TMDB_API_KEY = "fixture-de-aceptacion";
-  delete process.env.MONGODB_URI;
   // Solo los servicios externos se simulan. HTTP, Argon2 y PostgreSQL son reales.
   const originalFetch = globalThis.fetch;
   t.mock.method(globalThis, "fetch", (input, options) => {
@@ -260,8 +259,8 @@ test("cuentas y funciones sociales con PostgreSQL real", { skip: !process.env.TE
       const owner = await profile(b.username, cookieB);
       assert.equal(owner.data.isOwner, true);
       assert.equal(owner.data.entries.length, 1);
-      const { rows } = await getPostgres().query("SELECT count(*)::integer AS total FROM cinepollis.activity_outbox o JOIN cinepollis.entries e ON e.id=o.entry_id WHERE e.user_id=$1", [userB.id]);
-      assert.ok(rows[0].total >= 4, "El cambio de privacidad genera un evento de proyección.");
+      const { rows } = await getPostgres().query("SELECT count(*)::integer AS total FROM cinepollis.public_activity WHERE user_id=$1", [userB.id]);
+      assert.equal(rows[0].total, 0, "La actividad privada desaparece inmediatamente de PostgreSQL.");
       assert.equal((await request("/api/account/privacy", { cookie: cookieA, body: { userId: userB.id, publicHistory: true } })).status, 409);
       assert.equal((await request("/api/account/privacy", { cookie: cookieB, body: { userId: userB.id, publicHistory: "false" } })).status, 400);
     });
@@ -375,7 +374,7 @@ test("cuentas y funciones sociales con PostgreSQL real", { skip: !process.env.TE
       await stop(); await closeDatabases(); await start();
       await checkScore(await request("/api/account/entries", { cookie: cookieB }), 3.5, 0, 3.5);
       const { rows: [event] } = await getPostgres().query(
-        "SELECT payload->'title' AS title FROM cinepollis.activity_outbox WHERE payload->>'userId'=$1 AND payload->'title'->>'kind'='season' ORDER BY version DESC LIMIT 1", [userB.id]);
+        "SELECT jsonb_build_object('tmdbId',t.tmdb_id,'seriesTmdbId',t.series_tmdb_id,'seasonNumber',t.season_number,'episodeNumber',t.episode_number) AS title FROM cinepollis.entries e JOIN cinepollis.titles t ON t.id=e.title_id WHERE e.user_id=$1 AND t.kind='season' LIMIT 1", [userB.id]);
       assert.equal(event.title.tmdbId, 3624);
       assert.equal(event.title.seriesTmdbId, 1399);
       assert.equal(event.title.seasonNumber, 1);

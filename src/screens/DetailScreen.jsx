@@ -1,4 +1,5 @@
 import PublicReviews from "../components/PublicReviews";
+import PurchaseButton from "../components/PurchaseButton";
 import { useAccount } from "../application/AccountContext";
 import MyRatingPanel from "./MyRatingPanel";
 import TrailerPreview from "../components/TrailerPreview";
@@ -115,6 +116,7 @@ export default function DetailScreen({
                 <Icon name="share" />
               </button>
             </div>
+            {type === "movie" && <PurchaseButton key={item.id} item={item} />}
             <div className="watched-actions">
             <button
               className="watched"

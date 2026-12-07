@@ -1,8 +1,16 @@
 import app from "./app.js";
-import { closeDatabases } from "./databases.js";
+import { closeDatabases, getPostgres } from "./databases.js";
+
+// Validar el destino local antes de abrir el servidor.
+getPostgres();
 
 const port = Number(process.env.SERVER_PORT || 3001);
-const server = app.listen(port, "127.0.0.1", () => {
+const server = app.listen(port, "127.0.0.1", (error) => {
+  if (error) {
+    console.error(error.code === "EADDRINUSE" ? "El puerto " + port + " ya está en uso. Usa el servidor que ya está abierto o elige otro SERVER_PORT." : "No se pudo iniciar el servidor local.");
+    process.exitCode = 1;
+    return;
+  }
   console.log("Servidor Express de Cinepollis disponible en http://127.0.0.1:" + server.address().port);
 });
 

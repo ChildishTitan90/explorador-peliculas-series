@@ -1,3 +1,5 @@
+> Esta rama usa solo PostgreSQL local y compras simuladas. Consulta [la guía vigente](BACKEND-LOCAL-COMPRAS.md). Las referencias anteriores a Supabase/Atlas corresponden a la versión compartida previa.
+
 # Cinepollis · Entrega v3
 
 Instalación nueva: ejecutar database/postgresql/instalar.sql con psql y ON_ERROR_STOP=1. Incluye 001, 004, 005, 006, 007, 009, 010, 011 y 012. La migración 008 requiere los roles específicos del equipo. En Atlas ejecutar mongodb/001_atlas.js. El script SQL 002 carga datos ficticios opcionales y 003 contiene ejemplos de consultas.

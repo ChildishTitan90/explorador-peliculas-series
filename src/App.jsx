@@ -14,13 +14,23 @@ import { Home, Catalog, Detail, Modal } from "./application/controllers";
 import { useRealPlans, pendingPlan } from "./application/useRealPlans";
 import { useAppController } from "./application/useAppController";
 import CollectionScreen from "./screens/CollectionScreen";
+import ShoppingProvider from "./application/ShoppingProvider";
+import ShoppingNav from "./components/ShoppingNav";
+import CartScreen from "./screens/CartScreen";
+import WalletScreen from "./screens/WalletScreen";
+import PurchasesScreen from "./screens/PurchasesScreen";
+import PurchaseReceiptScreen from "./screens/PurchaseReceiptScreen";
 import "./App.css";
+import "./screens/shopping.css";
+import "./screens/payment-cards.css";
 export default function App() {
   const auth = useAuth();
   const [welcome, setWelcome] = useState(false);
   function showWelcome() {
-    location.hash = "#/";
-    setWelcome(true);
+    const next = new URLSearchParams(location.hash.split("?")[1]).get("volver");
+    if (next && /^#\/(?:carrito|compras|tarjetas(?:\?volver=carrito)?|compra\/[a-f0-9-]{36}|pelicula\/[1-9]\d*)$/i.test(next)) {
+      location.hash = next;
+    } else { location.hash = "#/"; setWelcome(true); }
   }
   const account = useAccountData(auth.user);
   const planStore = useRealPlans(auth.user);
@@ -50,8 +60,9 @@ export default function App() {
   const accessPage = ["acceso", "registro"].includes(page);
   return (
     <AccountContext.Provider value={account}>
+    <ShoppingProvider key={auth.user?.id || "guest"} user={auth.user} authLoading={auth.loading}>
     <div
-      className={`app ${accessPage ? "access-page" : ""} ${detail && !episodesPage ? "detail-page" : ""} ${["perfil", "personas", "actividad", "cuenta"].includes(page) ? "community-page" : ""}`}
+      className={`app ${accessPage ? "access-page" : ""} ${detail && !episodesPage ? "detail-page" : ""} ${["perfil", "personas", "actividad", "cuenta", "carrito", "compras", "compra", "tarjetas"].includes(page) ? "community-page" : ""}`}
     >
       <a
         className="skip-link"
@@ -85,7 +96,8 @@ export default function App() {
           >
             <Icon name="search" />
           </a>
-          {!auth.user && <a href="#/acceso">Entrar</a>}
+          <ShoppingNav active={page === "carrito"} />
+          {!auth.user && <a className="guest-entry" href="#/acceso">Entrar</a>}
           <a
             className="profile-entry"
             href={auth.user ? "#/cuenta" : "#/acceso"}
@@ -97,7 +109,7 @@ export default function App() {
         </div>
       </header>
       <main id="contenido" tabIndex="-1">
-        {page === "actividad" ? <CommunityScreen /> : page === "cuenta" ? <AccountScreen key={auth.user?.id} logout={auth.logout} planStore={planStore} /> : accessPage ? <AccessScreen key={page} auth={auth} register={page === "registro"} onLogin={showWelcome} /> : page === "perfil" ? (
+        {page === "tarjetas" ? <WalletScreen /> : page === "carrito" ? <CartScreen /> : page === "compras" ? <PurchasesScreen key={auth.user?.id} /> : page === "compra" ? <PurchaseReceiptScreen key={route.id + ":" + auth.user?.id} id={route.id} /> : page === "actividad" ? <CommunityScreen /> : page === "cuenta" ? <AccountScreen key={auth.user?.id} logout={auth.logout} planStore={planStore} /> : accessPage ? <AccessScreen key={page} auth={auth} register={page === "registro"} onLogin={showWelcome} /> : page === "perfil" ? (
           <ProfileScreen key={route.id + ":" + auth.user?.id} username={route.id} planStore={planStore} />
         ) : page === "personas" ? (
           <PeopleScreen key={route.id + ":" + route.section} username={route.id} section={route.section} />
@@ -175,6 +187,7 @@ export default function App() {
       </nav>
       {modal && <Modal modal={modal} close={() => setModal(null)} />}
     </div>
+    </ShoppingProvider>
     </AccountContext.Provider>
   );
 }

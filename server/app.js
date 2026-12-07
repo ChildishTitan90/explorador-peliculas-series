@@ -6,6 +6,7 @@ import activity from "./activity.js";
 import users from "./users.js";
 import plans from "./plans.js";
 import recommendations from "./recommendations.js";
+import shop from "./shop.js";
 
 const app = express();
 
@@ -21,6 +22,7 @@ app.all("/api/plans/:action", plans);
 app.all("/api/auth/:action", auth);
 app.all("/api/account/:action", account);
 app.all("/api/recommendations", recommendations);
+app.all("/api/shop/:action", shop);
 
 app.use((request, response) => {
   response.status(404).json({ error: "Ruta no encontrada." });
